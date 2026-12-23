@@ -176,3 +176,6 @@ canvas-code-correction = {workspace = true}
 members = [
   "."
 ]
+
+[tool.uv.audit]
+ignore-until-fixed = ["PYSEC-2026-4403", "PYSEC-2026-4405", "PYSEC-2026-4406"]
