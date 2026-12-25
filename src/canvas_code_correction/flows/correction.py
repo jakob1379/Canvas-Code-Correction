@@ -575,7 +575,7 @@ def correct_submission_flow(
         resolved_upload_config,
     )
     failures = [
-        re.sub(r"\?[^\s=]+=[^\s\"']*", "", r.message)
+        re.sub(r'\?[^\s"]+', "", r.message)
         for r in (feedback_result, grade_result)
         if not r.success
     ]
