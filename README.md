@@ -70,7 +70,8 @@ Expected output includes:
 
 ### 2. Run a correction manually
 
-Use `ccc course run` for batch or single-submission runs.
+Use `ccc course run` for batch or single-submission runs. A batch run skips
+students who haven't submitted anything, unless you pass `--force`.
 
 ```bash
 $ ccc course run 98765 --course ccc-course-12345-cs101
