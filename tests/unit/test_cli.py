@@ -319,6 +319,44 @@ def test_run_once_batch_mode_submission_error(
 
 
 @pytest.mark.local
+@pytest.mark.parametrize(
+    ("flags", "graded_ids", "skipped_ids"),
+    [([], [100, 103], [101, 102]), (["--force"], [100, 101, 102, 103], [])],
+)
+@patch("canvas_code_correction.cli.load_settings_from_course_block")
+@patch("canvas_code_correction.cli.build_canvas_resources")
+@patch("canvas_code_correction.cli.correct_submission_flow")
+def test_run_once_batch_mode_skips_students_without_a_submission(
+    mock_flow: MagicMock,
+    mock_build_canvas_resources: MagicMock,
+    mock_resolve_settings: MagicMock,
+    cli_runner: CliRunner,
+    mock_settings: Settings,
+    flags: list[str],
+    graded_ids: list[int],
+    skipped_ids: list[int],
+) -> None:
+    """Canvas reports `graded` for a graded student even when nothing was submitted."""
+    mock_resolve_settings.return_value = mock_settings
+    submitted_at = "2026-03-12T00:00:00Z"
+    get_assignment = mock_build_canvas_resources.return_value.course.get_assignment
+    get_assignment.return_value.get_submissions.return_value = [
+        MagicMock(id=100, workflow_state="submitted", submitted_at=submitted_at),
+        MagicMock(id=101, workflow_state="unsubmitted", submitted_at=None),
+        MagicMock(id=102, workflow_state="graded", submitted_at=None),
+        MagicMock(id=103, workflow_state="graded", submitted_at=submitted_at),
+    ]
+
+    result = cli_runner.invoke(app, ["course", "run", "123", "--course", "test-course", *flags])
+
+    assert result.exit_code == 0
+    assert [call.args[0].submission_id for call in mock_flow.call_args_list] == graded_ids
+    assert result.output.count("Skipping submission") == len(skipped_ids)
+    for sub_id in skipped_ids:
+        assert f"Skipping submission {sub_id}" in result.output
+
+
+@pytest.mark.local
 @patch("canvas_code_correction.cli.load_settings_from_course_block")
 @patch("canvas_code_correction.cli.correct_submission_flow")
 def test_run_once_dry_run_flag(
