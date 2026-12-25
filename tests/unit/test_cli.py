@@ -1,9 +1,11 @@
 """Unit tests for the CLI module."""
 
+from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from canvasapi.exceptions import CanvasException, ResourceDoesNotExist
 from typer.testing import CliRunner
 
 from canvas_code_correction.bootstrap import load_settings_from_course_block
@@ -274,6 +276,10 @@ def test_run_once_batch_mode_success(
 
 
 @pytest.mark.local
+@pytest.mark.parametrize(
+    "error",
+    [RuntimeError("Flow error"), ResourceDoesNotExist("File not found")],
+)
 @patch("canvas_code_correction.cli.load_settings_from_course_block")
 @patch("canvas_code_correction.cli.build_canvas_resources")
 @patch("canvas_code_correction.cli.correct_submission_flow")
@@ -285,6 +291,7 @@ def test_run_once_batch_mode_submission_error(
     mock_settings: Settings,
     mock_flow_artifacts: FlowArtifacts,
     tmp_path: Path,
+    error: Exception,
 ) -> None:
     """Test batch mode when a submission raises exception but loop continues."""
     mock_resolve_settings.return_value = mock_settings
@@ -301,7 +308,7 @@ def test_run_once_batch_mode_submission_error(
     mock_build_canvas_resources.return_value = mock_resources
 
     # First submission fails, second succeeds
-    mock_flow.side_effect = [RuntimeError("Flow error"), mock_flow_artifacts]
+    mock_flow.side_effect = [error, mock_flow_artifacts]
 
     result = cli_runner.invoke(
         app,
@@ -316,6 +323,35 @@ def test_run_once_batch_mode_submission_error(
     mock_resolve_settings.assert_called_once_with("test-course")
     mock_build_canvas_resources.assert_called_once_with(mock_settings)
     assert mock_flow.call_count == 2
+
+
+@pytest.mark.local
+@patch("canvas_code_correction.cli.load_settings_from_course_block")
+@patch("canvas_code_correction.cli.build_canvas_resources")
+@patch("canvas_code_correction.cli.correct_submission_flow")
+def test_run_once_batch_mode_grades_nobody_when_the_student_list_fails(
+    mock_flow: MagicMock,
+    mock_build_canvas_resources: MagicMock,
+    mock_resolve_settings: MagicMock,
+    cli_runner: CliRunner,
+    mock_settings: Settings,
+) -> None:
+    """Canvas pages the student list, so a later page can fail after the first loaded."""
+    mock_resolve_settings.return_value = mock_settings
+
+    def failing_pages() -> Iterator[MagicMock]:
+        yield MagicMock(id=100)
+        msg = "Second page failed"
+        raise CanvasException(msg)
+
+    get_assignment = mock_build_canvas_resources.return_value.course.get_assignment
+    get_assignment.return_value.get_submissions.return_value = failing_pages()
+
+    result = cli_runner.invoke(app, ["course", "run", "123", "--course", "test-course"])
+
+    assert result.exit_code == 1
+    assert "Second page failed" in str(result.exception)
+    mock_flow.assert_not_called()
 
 
 @pytest.mark.local

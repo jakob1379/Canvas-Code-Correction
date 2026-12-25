@@ -56,7 +56,14 @@ if TYPE_CHECKING:
 
 ASCII_CONTROL_MAX = 32
 ASCII_DELETE = 127
-BATCH_SUBMISSION_EXCEPTIONS = (RuntimeError, ValueError, TypeError, KeyError, OSError)
+BATCH_SUBMISSION_EXCEPTIONS = (
+    CanvasException,
+    RuntimeError,
+    ValueError,
+    TypeError,
+    KeyError,
+    OSError,
+)
 COURSE_BLOCK_LOAD_EXCEPTIONS = (RuntimeError, ValueError, TypeError, KeyError, AttributeError)
 SUGGESTED_SLUG_EXCEPTIONS = (CanvasException, requests.RequestException, TypeError, AttributeError)
 CANVAS_API_URL_DEFAULT = "https://canvas.instructure.com"
@@ -718,7 +725,7 @@ def _run_assignment_batch(
     )
     resources = build_canvas_resources(settings)
     assignment = resources.course.get_assignment(assignment_id)
-    submissions = assignment.get_submissions()
+    submissions = list(assignment.get_submissions())
     failed_submission_ids: list[int] = []
     for submission in submissions:
         sub_id = submission.id
