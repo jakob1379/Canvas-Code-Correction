@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from canvasapi.exceptions import CanvasException, ResourceDoesNotExist
+from canvasapi.exceptions import CanvasException, Forbidden, ResourceDoesNotExist
 from typer.testing import CliRunner
 
 from canvas_code_correction.bootstrap import load_settings_from_course_block
@@ -278,7 +278,11 @@ def test_run_once_batch_mode_success(
 @pytest.mark.local
 @pytest.mark.parametrize(
     "error",
-    [RuntimeError("Flow error"), ResourceDoesNotExist("File not found")],
+    [
+        RuntimeError("Flow error"),
+        ResourceDoesNotExist("File not found"),
+        Forbidden("<script>x = [/bot/i]</script>"),
+    ],
 )
 @patch("canvas_code_correction.cli.load_settings_from_course_block")
 @patch("canvas_code_correction.cli.build_canvas_resources")

@@ -27,6 +27,7 @@ from pydantic import (
     TypeAdapter,
     ValidationError,
 )
+from rich.markup import escape
 from rich.panel import Panel
 from rich.prompt import Confirm, IntPrompt, Prompt
 from rich.table import Table
@@ -740,7 +741,7 @@ def _run_assignment_batch(
             )
             console.print(f"[green]Submission {sub_id} processed successfully[/green]")
         except BATCH_SUBMISSION_EXCEPTIONS as exc:
-            console.print(f"[red]Error processing submission {sub_id}: {exc}[/red]")
+            console.print(f"[red]Error processing submission {sub_id}: {escape(str(exc))}[/red]")
             failed_submission_ids.append(sub_id)
             continue
 
