@@ -463,7 +463,7 @@ def test_correct_submission_flow_uses_generated_download_directory(tmp_path: Pat
         patch(
             "canvas_code_correction.flows.correction.upload_feedback",
             return_value=FeedbackUploadResult(
-                success=False,
+                success=True,
                 message="",
                 duplicate=False,
                 comment_posted=False,
@@ -473,7 +473,7 @@ def test_correct_submission_flow_uses_generated_download_directory(tmp_path: Pat
         patch(
             "canvas_code_correction.flows.correction.post_grade",
             return_value=GradeUploadResult(
-                success=False,
+                success=True,
                 message="",
                 duplicate=False,
                 grade_posted=False,
@@ -616,6 +616,69 @@ def test_correct_submission_flow_orchestrates_stages(tmp_path: Path) -> None:
     )
 
 
+@pytest.mark.local
+@pytest.mark.parametrize(
+    ("feedback_error", "grade_error", "expected"),
+    [
+        (None, "Failed to post grade: 403", "Failed to post grade: 403"),
+        ("Failed to upload feedback: 403", None, "Failed to upload feedback: 403"),
+        (
+            "Failed to upload feedback: 403",
+            "Failed to post grade: 403",
+            "Failed to upload feedback: 403; Failed to post grade: 403",
+        ),
+    ],
+)
+def test_correct_submission_flow_fails_when_canvas_refuses_an_upload(
+    tmp_path: Path,
+    feedback_error: str | None,
+    grade_error: str | None,
+    expected: str,
+) -> None:
+    upload_feedback_stub = Mock(
+        return_value=FeedbackUploadResult(
+            success=feedback_error is None,
+            message=feedback_error or "uploaded",
+            duplicate=False,
+            comment_posted=feedback_error is None,
+            details=None,
+        ),
+    )
+    post_grade_stub = Mock(
+        return_value=GradeUploadResult(
+            success=grade_error is None,
+            message=grade_error or "posted",
+            duplicate=False,
+            grade_posted=grade_error is None,
+            details=None,
+        ),
+    )
+
+    with (
+        patch.multiple(
+            "canvas_code_correction.flows.correction",
+            fetch_submission_metadata=Mock(),
+            download_submission_files=Mock(),
+            prepare_workspace_task=Mock(),
+            execute_grader=Mock(),
+            collect_results=Mock(),
+            upload_feedback=upload_feedback_stub,
+            post_grade=post_grade_stub,
+        ),
+        pytest.raises(RuntimeError) as exc_info,
+    ):
+        correct_submission_flow.fn(
+            CorrectSubmissionPayload(assignment_id=10, submission_id=20),
+            _make_settings(),
+            resources=Mock(),
+            download_dir=tmp_path,
+        )
+
+    assert str(exc_info.value) == expected
+    upload_feedback_stub.assert_called_once()
+    post_grade_stub.assert_called_once()
+
+
 def test_correct_submission_flow_resolves_policy_configs(tmp_path: Path) -> None:
     payload = CorrectSubmissionPayload(assignment_id=10, submission_id=20)
     settings = _make_settings()
@@ -693,7 +756,7 @@ def test_correct_submission_flow_resolves_policy_configs(tmp_path: Path) -> None
         patch(
             "canvas_code_correction.flows.correction.upload_feedback",
             return_value=FeedbackUploadResult(
-                success=False,
+                success=True,
                 message="",
                 duplicate=False,
                 comment_posted=False,
@@ -703,7 +766,7 @@ def test_correct_submission_flow_resolves_policy_configs(tmp_path: Path) -> None
         patch(
             "canvas_code_correction.flows.correction.post_grade",
             return_value=GradeUploadResult(
-                success=False,
+                success=True,
                 message="",
                 duplicate=False,
                 grade_posted=False,

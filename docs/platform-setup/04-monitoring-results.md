@@ -118,6 +118,9 @@ CCC typically uploads:
 
 ### Canvas uploads fail
 
+When Canvas refuses the grade or the feedback, the run shows as `Failed` and its
+[logs](#read-the-logs) give the reason.
+
 - Re-run `ccc course setup` if the token changed.
 - Confirm the course ID and token still match the target Canvas environment.
 

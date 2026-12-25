@@ -573,6 +573,9 @@ def correct_submission_flow(
         results,
         resolved_upload_config,
     )
+    failures = [r.message for r in (feedback_result, grade_result) if not r.success]
+    if failures:
+        raise RuntimeError("; ".join(failures))
     return FlowArtifacts(
         submission_metadata=metadata,
         downloaded_files=downloaded,
