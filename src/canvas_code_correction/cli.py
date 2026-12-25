@@ -96,6 +96,9 @@ def course_run(
         str | None, typer.Option("--download-dir", help="Directory for downloaded files")
     ] = None,
     dry_run: Annotated[bool, typer.Option("--dry-run", help="Skip upload side effects")] = False,
+    force: Annotated[
+        bool, typer.Option("--force", help="Also grade students who submitted nothing")
+    ] = False,
 ) -> None:
     """Run correction flow for an assignment."""
     cli_course_impl.course_run_command(
@@ -105,6 +108,7 @@ def course_run(
             course_block=course,
             download_dir=None if download_dir is None else cli_course_impl.Path(download_dir),
             dry_run=dry_run,
+            force=force,
         ),
         console=console,
         load_settings_from_course_block=load_settings_from_course_block,

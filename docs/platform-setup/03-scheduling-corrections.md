@@ -43,7 +43,8 @@ Use this when you want the normal production flow.
 
 ### 2. Manual backfills
 
-Use this when you need to rerun an assignment or a single submission.
+Use this when you need to rerun an assignment or a single submission. A batch
+run skips students who haven't submitted anything, unless you pass `--force`.
 
 ```bash
 $ ccc course run 98765 --course ccc-course-12345-cs101

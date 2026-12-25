@@ -98,7 +98,8 @@ Expected output:
 
 ## `ccc course run`
 
-Runs corrections for one assignment or one submission.
+Runs corrections for one assignment or one submission. A batch run skips students
+who haven't submitted anything, unless you pass `--force`.
 
 ### Real flags
 
@@ -109,6 +110,7 @@ Runs corrections for one assignment or one submission.
 | `--course`, `-c` | Course block name | `default-course` |
 | `--download-dir` | Directory for downloaded files | temporary directory |
 | `--dry-run` | Skip upload side effects | disabled |
+| `--force` | Also grade students who submitted nothing | disabled |
 
 ### Examples
 

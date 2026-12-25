@@ -112,6 +112,7 @@ class CourseRunOptions:
     course_block: str
     download_dir: Path | None
     dry_run: bool
+    force: bool
 
 
 @dataclass(frozen=True)
@@ -706,6 +707,7 @@ def _run_assignment_batch(
     *,
     download_dir: Path,
     dry_run: bool,
+    force: bool,
     console: Console,
     build_canvas_resources,
     correct_submission_flow,
@@ -720,6 +722,9 @@ def _run_assignment_batch(
     failed_submission_ids: list[int] = []
     for submission in submissions:
         sub_id = submission.id
+        if not force and not submission.submitted_at:
+            console.print(f"[yellow]Skipping submission {sub_id}: nothing submitted[/yellow]")
+            continue
         console.print(f"[blue]Processing submission {sub_id}[/blue]")
         payload = CorrectSubmissionPayload(assignment_id=assignment_id, submission_id=sub_id)
         try:
@@ -920,6 +925,7 @@ def course_run_command(
             settings,
             download_dir=resolved_download_dir,
             dry_run=options.dry_run,
+            force=options.force,
             console=console,
             build_canvas_resources=build_canvas_resources,
             correct_submission_flow=correct_submission_flow,
