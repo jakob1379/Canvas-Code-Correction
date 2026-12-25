@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -575,7 +576,8 @@ def correct_submission_flow(
     )
     failures = [r.message for r in (feedback_result, grade_result) if not r.success]
     if failures:
-        raise RuntimeError("; ".join(failures))
+        # Canvas file URLs carry an access token in the query string.
+        raise RuntimeError(re.sub(r"\?[^\s=]+=\S*", "", "; ".join(failures)))
     return FlowArtifacts(
         submission_metadata=metadata,
         downloaded_files=downloaded,

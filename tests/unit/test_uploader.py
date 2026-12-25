@@ -211,6 +211,7 @@ def test_upload_feedback_success() -> None:
     """Test successful feedback upload."""
     mock_submission = Mock()
     mock_submission.submission_comments = []  # No existing comments
+    mock_submission.upload_comment.return_value = (True, {})
 
     uploader = CanvasUploader(mock_submission)
 
@@ -333,6 +334,7 @@ def test_upload_feedback_and_grade() -> None:
     mock_submission = Mock()
     mock_submission.grade = "75.0"
     mock_submission.submission_comments = []
+    mock_submission.upload_comment.return_value = (True, {})
 
     uploader = CanvasUploader(mock_submission)
 
@@ -528,6 +530,24 @@ def test_upload_feedback_exception() -> None:
 
     assert result.success is False
     assert "Failed to upload feedback" in result.message
+
+
+@pytest.mark.local
+def test_upload_feedback_reports_a_file_canvas_did_not_accept(tmp_path: Path) -> None:
+    """A refused file transfer makes canvasapi return False instead of raising."""
+    feedback_file = tmp_path / "feedback.zip"
+    feedback_file.write_bytes(b"test")
+    mock_submission = Mock()
+    mock_submission.upload_comment.return_value = (False, {"message": "quota exceeded"})
+
+    result = CanvasUploader(mock_submission).upload_feedback(
+        feedback_file,
+        UploadConfig(check_duplicates=False),
+    )
+
+    assert result.success is False
+    assert result.comment_posted is False
+    assert "quota exceeded" in result.message
 
 
 @pytest.mark.local

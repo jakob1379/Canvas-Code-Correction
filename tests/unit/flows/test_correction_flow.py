@@ -627,6 +627,11 @@ def test_correct_submission_flow_orchestrates_stages(tmp_path: Path) -> None:
             "Failed to post grade: 403",
             "Failed to upload feedback: 403; Failed to post grade: 403",
         ),
+        (
+            "404 for url: https://canvas.test/files/1?wrap&verifier=secret (gone)",
+            None,
+            "404 for url: https://canvas.test/files/1 (gone)",
+        ),
     ],
 )
 def test_correct_submission_flow_fails_when_canvas_refuses_an_upload(
