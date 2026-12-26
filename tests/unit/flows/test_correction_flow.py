@@ -385,6 +385,78 @@ def test_post_grade_uses_canvas_uploader() -> None:
     )
 
 
+def _post_points(assignment: Mock, submission: Mock, points: float) -> GradeUploadResult:
+    assignment.get_submission.return_value = submission
+    course = Mock()
+    course.get_assignment.return_value = assignment
+
+    return post_grade.fn(
+        CanvasResources(canvas=Mock(), course=course, settings=_make_settings()),
+        CorrectSubmissionPayload(assignment_id=10, submission_id=20),
+        results=CollectedResults(
+            points=points,
+            comments="",
+            points_file_content="",
+            feedback_zip_path=None,
+            artifacts_zip_path=None,
+            errors_log_path=None,
+            discovered_files=[],
+            validation_issues=[],
+            metadata={},
+        ),
+    )
+
+
+@pytest.mark.local
+@pytest.mark.parametrize(
+    ("grading_type", "points_possible", "points", "posted_grade"),
+    [
+        ("pass_fail", 10.0, 10.0, "complete"),
+        ("pass_fail", 10.0, 7.0, "incomplete"),
+        ("pass_fail", 10.0, 0.0, "incomplete"),
+        ("pass_fail", 0.0, 1.0, "complete"),
+        ("pass_fail", 0.0, 0.0, "incomplete"),
+        ("pass_fail", None, 1.0, "complete"),
+        ("pass_fail", None, 0.0, "incomplete"),
+        ("pass_fail", 1.0, 0.1 + 0.7 + 0.1 + 0.1, "complete"),
+        ("pass_fail", 0.0, 0.1 + 0.2 - 0.3, "incomplete"),
+        ("points", 10.0, 7.0, "7.0"),
+    ],
+)
+def test_post_grade_follows_canvas_grading_type(
+    grading_type: str,
+    points_possible: float | None,
+    points: float,
+    posted_grade: str,
+) -> None:
+    submission = Mock(id=20, grade=None)
+    assignment = Mock(grading_type=grading_type, points_possible=points_possible)
+
+    result = _post_points(assignment, submission, points)
+
+    assert result.grade_posted
+    submission.edit.assert_called_once_with(submission={"posted_grade": posted_grade})
+
+
+@pytest.mark.local
+@pytest.mark.parametrize(("points", "grade"), [(10.0, "complete"), (7.0, "incomplete")])
+@pytest.mark.parametrize("resubmitted", [True, False])
+def test_post_grade_reposts_unchanged_pass_fail_grade_after_resubmission(
+    points: float,
+    grade: str,
+    *,
+    resubmitted: bool,
+) -> None:
+    submission = Mock(id=20, grade=grade, grade_matches_current_submission=not resubmitted)
+    assignment = Mock(grading_type="pass_fail", points_possible=10.0)
+
+    result = _post_points(assignment, submission, points)
+
+    assert result.success
+    assert result.grade_posted is resubmitted
+    assert submission.edit.called is resubmitted
+
+
 @pytest.mark.local
 def test_resolve_download_dir_creates_temp_directory_when_missing(tmp_path: Path) -> None:
     created_dir = tmp_path / "generated-downloads"
