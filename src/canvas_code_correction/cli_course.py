@@ -163,7 +163,7 @@ def _run_cli_step[T](console: Console, step: str, action: Callable[[], T]) -> T:
     except typer.Exit:
         raise
     except Exception as exc:
-        console.print(f"[red]{step}: {exc}[/red]")
+        console.print(f"[red]{step}: {escape(str(exc))}[/red]")
         raise typer.Exit(1) from exc
 
 
