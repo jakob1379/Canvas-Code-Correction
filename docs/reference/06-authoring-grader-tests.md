@@ -236,6 +236,23 @@ Or, for partial credit:
 0.75
 ```
 
+CCC adds the lines together and sends the total to Canvas as the score.
+
+If the Canvas assignment displays its grade as **Complete/Incomplete**, CCC
+sends `complete` or `incomplete` instead. A submission is complete when the
+total is above zero and at least the assignment's points in Canvas:
+
+| Points in Canvas    | Total in `points.txt` | Grade in Canvas |
+| ------------------- | --------------------- | --------------- |
+| 10                  | 10                    | complete        |
+| 10                  | 7                     | incomplete      |
+| 10                  | 0                     | incomplete      |
+| 0, or no points set | 1                     | complete        |
+| 0, or no points set | 0                     | incomplete      |
+
+A total of zero is always incomplete. If your grader writes `1` for a pass, like
+the examples on this page, set the assignment to 1 point or 0 points.
+
 ### `comments.txt`
 
 Plain‑text feedback that the student will see in Canvas. Keep it concise and

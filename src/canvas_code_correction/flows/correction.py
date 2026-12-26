@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 import re
 import tempfile
 from dataclasses import dataclass
@@ -520,9 +521,13 @@ def post_grade(
         payload.submission_id,
     )
 
-    # For now, upload raw points. Could be enhanced to support
-    # complete/incomplete or percentage grading based on course config
-    upload_result = uploader.upload_grade(str(results.points), config)
+    grade = str(results.points)
+    if getattr(uploader.assignment, "grading_type", None) == "pass_fail":
+        points = float(results.points)
+        points_possible = getattr(uploader.assignment, "points_possible", None) or 0.0
+        full = points >= points_possible or math.isclose(points, points_possible)
+        grade = "complete" if points > 0 and full else "incomplete"
+    upload_result = uploader.upload_grade(grade, config)
 
     return GradeUploadResult(
         success=upload_result.success,
