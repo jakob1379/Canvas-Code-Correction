@@ -43,7 +43,9 @@ uploading the same file twice.
 **Key behaviors**:
 
 - **Checksum verification** – calculates the MD5 hash of the local file and
-  compares it with existing comment attachments.
+  compares it with the comment attachments posted since the student’s latest
+  submission, so feedback posted before a new attempt does not block it. When
+  the student never submitted, it compares with all comments.
 - **Idempotent upload** – if a duplicate is found, the upload is skipped and a
   success result is returned.
 - **Dry‑run mode** – can preview what would be uploaded without making API

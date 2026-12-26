@@ -3,7 +3,7 @@
 import tempfile
 from pathlib import Path
 from typing import cast
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 import pytest
 import requests
@@ -98,10 +98,12 @@ def test_upload_feedback_with_duplicate_check() -> None:
     # Create a mock submission with existing comments
     mock_submission = Mock()
     mock_submission.user_id = 789
+    mock_submission.submitted_at = "2026-03-12T00:00:00Z"
     mock_assignment = Mock()
     mock_assignment.get_submission.return_value = mock_submission
     mock_submission.submission_comments = [
         {
+            "created_at": "2026-03-12T01:00:00Z",
             "attachments": [
                 {
                     "url": "https://example.com/file1.zip",
@@ -137,6 +139,52 @@ def test_upload_feedback_with_duplicate_check() -> None:
     assert result.comment_posted is False
 
 
+@pytest.mark.parametrize(
+    ("submitted_at", "local_content", "is_duplicate"),
+    [
+        pytest.param("2026-03-12T00:00:00Z", b"same", True, id="rerun-same-result"),
+        pytest.param("2026-03-12T01:00:00Z", b"same", True, id="posted-in-the-same-second"),
+        pytest.param("2026-03-12T00:00:00Z", b"other", False, id="rerun-different-result"),
+        pytest.param("2026-03-13T00:00:00Z", b"same", False, id="new-attempt-same-result"),
+        pytest.param(None, b"same", True, id="never-submitted-same-result"),
+        pytest.param(None, b"other", False, id="never-submitted-different-result"),
+    ],
+)
+@pytest.mark.local
+def test_upload_feedback_skips_only_feedback_on_the_latest_attempt(
+    tmp_path: Path,
+    submitted_at: str | None,
+    local_content: bytes,
+    is_duplicate: bool,
+) -> None:
+    """Feedback posted before the latest submission does not count as a duplicate."""
+    feedback_file = tmp_path / "feedback.zip"
+    feedback_file.write_bytes(local_content)
+    submission = Mock(
+        user_id=789,
+        submitted_at=submitted_at,
+        submission_comments=[
+            {
+                "created_at": "2026-03-12T01:00:00Z",
+                "attachments": [{"url": "https://example.com/feedback.zip"}],
+            },
+        ],
+    )
+    submission.upload_comment.return_value = (True, {})
+    assignment = Mock()
+    assignment.get_submission.return_value = submission
+    response = MagicMock()
+    response.__enter__.return_value.iter_content.return_value = [b"same"]
+
+    with patch("canvas_code_correction.flows.uploader.requests.get", return_value=response):
+        result = CanvasUploader(submission, assignment).upload_feedback(feedback_file)
+
+    assert result.success is True
+    assert result.duplicate is is_duplicate
+    assert result.comment_posted is not is_duplicate
+    assert submission.upload_comment.called is not is_duplicate
+
+
 @pytest.mark.local
 def test_upload_feedback_duplicate_check_failure_is_explicit(tmp_path: Path) -> None:
     """Test duplicate-check errors fail explicitly instead of uploading."""
@@ -163,8 +211,10 @@ def test_refresh_submission_and_get_comments_refetches_via_assignment() -> None:
     stale_submission = Mock(user_id=789, submission_comments=[])
     fresh_submission = Mock(
         user_id=789,
+        submitted_at="2026-03-12T00:00:00Z",
         submission_comments=[
             {
+                "created_at": "2026-03-12T01:00:00Z",
                 "attachments": [
                     {
                         "url": "https://example.com/feedback.zip",

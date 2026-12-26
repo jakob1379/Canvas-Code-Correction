@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import zipfile
 from pathlib import Path
 from unittest.mock import patch
@@ -220,7 +221,29 @@ def test_create_feedback_zip(tmp_path: Path) -> None:
         assert zf.read("comments.txt").decode() == "Good job!\n"
         assert zf.read("errors.log").decode() == "Some errors\n"
         metadata = json.loads(zf.read("metadata.json").decode())
-        assert metadata["collected_at"].endswith("+00:00")
+        assert metadata == {"points": 85.5, "files_included": []}
+
+
+@pytest.mark.local
+def test_create_feedback_zip_is_identical_for_the_same_result(tmp_path: Path) -> None:
+    """A rerun with the same result gives the same bytes, whenever its files were written."""
+    contents = []
+    for run, written_at in enumerate((1_700_000_000, 1_800_000_000)):
+        errors_log = tmp_path / f"run-{run}" / "errors.log"
+        errors_log.parent.mkdir()
+        errors_log.write_text("Some errors\n")
+        os.utime(errors_log, (written_at, written_at))
+        grading_result = GradingResult(
+            points=85.5,
+            points_file_content="85.5\n",
+            comments="Good job!\n",
+            errors_log_path=errors_log,
+        )
+        with patch("time.time", return_value=written_at):
+            feedback_zip = ResultCollector(errors_log.parent).create_feedback_zip(grading_result)
+        contents.append(feedback_zip.read_bytes())
+
+    assert contents[0] == contents[1]
 
 
 @pytest.mark.local

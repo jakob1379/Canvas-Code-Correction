@@ -5,7 +5,6 @@ import logging
 import re
 import zipfile
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -204,26 +203,30 @@ class ResultCollector:
         *,
         include_errors_log: bool = True,
     ) -> Path:
-        """Create a zip file with feedback for upload."""
+        """Create a zip file with feedback for upload.
+
+        Every file gets the fixed date of a bare `ZipInfo`, so the same result always gives the
+        same bytes and the uploader can recognise it by checksum.
+        """
         if output_path is None:
             output_path = self.workspace_root / "feedback.zip"
 
-        with zipfile.ZipFile(output_path, "w", zipfile.ZIP_DEFLATED) as zipf:
-            if result.points_file_content:
-                zipf.writestr("points.txt", result.points_file_content)
+        files: dict[str, str | bytes] = {}
+        if result.points_file_content:
+            files["points.txt"] = result.points_file_content
 
-            if result.comments:
-                zipf.writestr("comments.txt", result.comments)
+        if result.comments:
+            files["comments.txt"] = result.comments
 
-            if include_errors_log and result.errors_log_path and result.errors_log_path.exists():
-                zipf.write(result.errors_log_path, ERRORS_LOG_FILENAME)
+        if include_errors_log and result.errors_log_path and result.errors_log_path.exists():
+            files[ERRORS_LOG_FILENAME] = result.errors_log_path.read_bytes()
 
-            metadata = {
-                "points": result.points,
-                "collected_at": datetime.now(UTC).isoformat(),
-                "files_included": [],
-            }
-            zipf.writestr("metadata.json", json.dumps(metadata, indent=2))
+        metadata = {"points": result.points, "files_included": []}
+        files["metadata.json"] = json.dumps(metadata, indent=2)
+
+        with zipfile.ZipFile(output_path, "w") as zipf:
+            for name, content in files.items():
+                zipf.writestr(zipfile.ZipInfo(name), content, zipfile.ZIP_DEFLATED)
 
         return output_path
 

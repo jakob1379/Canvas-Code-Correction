@@ -6,6 +6,7 @@ import hashlib
 import logging
 import tempfile
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, NotRequired, Required, TypedDict, cast
 
@@ -92,7 +93,7 @@ class CanvasUploader:
         feedback_file: Path,
         config: UploadConfig,
     ) -> UploadResult | None:
-        """Check if feedback file already exists as a comment attachment."""
+        """Check if the latest attempt already has the feedback file as a comment attachment."""
         try:
             comments = self._refresh_submission_and_get_comments()
             local_md5 = self._calculate_md5(feedback_file)
@@ -113,13 +114,21 @@ class CanvasUploader:
         return None
 
     def _refresh_submission_and_get_comments(self) -> list[SubmissionCommentInfo]:
-        """Refresh submission then return normalized submission comments."""
+        """Refresh submission then return normalized comments on the latest attempt.
+
+        A student who never submitted has no attempt to compare from, so every comment counts.
+        """
         self._reload_submission()
         raw_comments = getattr(self.submission, "submission_comments", []) or []
+        submitted_at = getattr(self.submission, "submitted_at", None)
         comments: list[SubmissionCommentInfo] = []
         for comment in raw_comments:
             if not isinstance(comment, dict):
                 continue
+            if submitted_at:
+                posted_at = datetime.fromisoformat(str(comment.get("created_at")))
+                if posted_at < datetime.fromisoformat(submitted_at):
+                    continue
             comments.append(
                 {"attachments": self._normalize_comment_attachments(comment.get("attachments"))},
             )
