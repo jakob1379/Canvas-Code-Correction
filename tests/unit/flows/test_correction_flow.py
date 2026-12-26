@@ -385,6 +385,28 @@ def test_post_grade_uses_canvas_uploader() -> None:
     )
 
 
+def _post_points(assignment: Mock, submission: Mock, points: float) -> GradeUploadResult:
+    assignment.get_submission.return_value = submission
+    course = Mock()
+    course.get_assignment.return_value = assignment
+
+    return post_grade.fn(
+        CanvasResources(canvas=Mock(), course=course, settings=_make_settings()),
+        CorrectSubmissionPayload(assignment_id=10, submission_id=20),
+        results=CollectedResults(
+            points=points,
+            comments="",
+            points_file_content="",
+            feedback_zip_path=None,
+            artifacts_zip_path=None,
+            errors_log_path=None,
+            discovered_files=[],
+            validation_issues=[],
+            metadata={},
+        ),
+    )
+
+
 @pytest.mark.local
 @pytest.mark.parametrize(
     ("grading_type", "points_possible", "points", "posted_grade"),
@@ -409,25 +431,8 @@ def test_post_grade_follows_canvas_grading_type(
 ) -> None:
     submission = Mock(id=20, grade=None)
     assignment = Mock(grading_type=grading_type, points_possible=points_possible)
-    assignment.get_submission.return_value = submission
-    course = Mock()
-    course.get_assignment.return_value = assignment
 
-    result = post_grade.fn(
-        CanvasResources(canvas=Mock(), course=course, settings=_make_settings()),
-        CorrectSubmissionPayload(assignment_id=10, submission_id=20),
-        results=CollectedResults(
-            points=points,
-            comments="",
-            points_file_content="",
-            feedback_zip_path=None,
-            artifacts_zip_path=None,
-            errors_log_path=None,
-            discovered_files=[],
-            validation_issues=[],
-            metadata={},
-        ),
-    )
+    result = _post_points(assignment, submission, points)
 
     assert result.grade_posted
     submission.edit.assert_called_once_with(submission={"posted_grade": posted_grade})
@@ -444,25 +449,8 @@ def test_post_grade_reposts_unchanged_pass_fail_grade_after_resubmission(
 ) -> None:
     submission = Mock(id=20, grade=grade, grade_matches_current_submission=not resubmitted)
     assignment = Mock(grading_type="pass_fail", points_possible=10.0)
-    assignment.get_submission.return_value = submission
-    course = Mock()
-    course.get_assignment.return_value = assignment
 
-    result = post_grade.fn(
-        CanvasResources(canvas=Mock(), course=course, settings=_make_settings()),
-        CorrectSubmissionPayload(assignment_id=10, submission_id=20),
-        results=CollectedResults(
-            points=points,
-            comments="",
-            points_file_content="",
-            feedback_zip_path=None,
-            artifacts_zip_path=None,
-            errors_log_path=None,
-            discovered_files=[],
-            validation_issues=[],
-            metadata={},
-        ),
-    )
+    result = _post_points(assignment, submission, points)
 
     assert result.success
     assert result.grade_posted is resubmitted
