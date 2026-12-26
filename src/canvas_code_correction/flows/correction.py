@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import re
 import tempfile
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Protocol, cast
 
@@ -526,7 +526,9 @@ def post_grade(
         points = float(results.points)
         points_possible = getattr(uploader.assignment, "points_possible", None) or 0.0
         full = points >= points_possible or math.isclose(points, points_possible)
-        grade = "complete" if points > 0 and full else "incomplete"
+        grade = "complete" if round(points, 9) > 0 and full else "incomplete"
+        if not getattr(uploader.submission, "grade_matches_current_submission", True):
+            config = replace(config, check_duplicates=False)
     upload_result = uploader.upload_grade(grade, config)
 
     return GradeUploadResult(
