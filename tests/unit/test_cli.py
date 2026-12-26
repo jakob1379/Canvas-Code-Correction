@@ -301,7 +301,7 @@ def test_run_once_batch_mode_submission_error(
     mock_build_canvas_resources.return_value = mock_resources
 
     # First submission fails, second succeeds
-    mock_flow.side_effect = [RuntimeError("Flow error"), mock_flow_artifacts]
+    mock_flow.side_effect = [RuntimeError("Flow error [/foo/]"), mock_flow_artifacts]
 
     result = cli_runner.invoke(
         app,
@@ -310,7 +310,7 @@ def test_run_once_batch_mode_submission_error(
 
     assert result.exit_code == 1
     assert "Batch mode: processing all submissions" in result.output
-    assert "Error processing submission 100" in result.output
+    assert "Error processing submission 100: Flow error [/foo/]" in result.output
     assert "Submission 101 processed successfully" in result.output
     assert "Batch processing completed with failures: 100" in result.output
     mock_resolve_settings.assert_called_once_with("test-course")
@@ -463,7 +463,7 @@ def test_run_once_flow_raises_exception(
 ) -> None:
     """Test run_once command when correct_submission_flow raises exception."""
     mock_resolve_settings.return_value = mock_settings
-    mock_flow.side_effect = RuntimeError("Flow failed")
+    mock_flow.side_effect = RuntimeError("Flow failed [/foo/]")
 
     result = cli_runner.invoke(
         app,
@@ -471,7 +471,7 @@ def test_run_once_flow_raises_exception(
     )
 
     assert result.exit_code == 1
-    assert "Error running correction flow" in result.output
+    assert "Error running correction flow: Flow failed [/foo/]" in result.output
     mock_flow.assert_called_once()
 
 

@@ -245,7 +245,13 @@ class CanvasUploader:
         del config
         local_md5 = self._calculate_md5(feedback_file)
         try:
-            self.submission.upload_comment(str(feedback_file))
+            accepted, response = self.submission.upload_comment(str(feedback_file))
+            if not accepted:
+                return UploadResult(
+                    success=False,
+                    message=f"Failed to upload feedback: {response}",
+                    details={"error": str(response), "file": str(feedback_file)},
+                )
             return UploadResult(
                 success=True,
                 message=f"Feedback uploaded successfully: {feedback_file.name}",
