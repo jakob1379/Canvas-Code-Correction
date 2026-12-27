@@ -31,8 +31,12 @@ object, extracts attachment IDs, and downloads each file to a local directory.
 
 - **Retry/backoff** – currently relies on the underlying `canvasapi` library;
   explicit retry logic will be added in the `CanvasClient` module.
-- **Filename resolution** – prefers the attachment’s `display_name` if
-  available, otherwise falls back to the file’s `filename` attribute.
+- **Filename resolution** – uses the attachment’s URL-decoded `filename`, then
+  its plain `display_name`, then the same fields on the file. For example,
+  `opgave+1.py` becomes `opgave 1.py`. Path separators become underscores.
+- **Duplicate names** – the last attachment keeps the original name. Earlier
+  duplicates get their file ID as a prefix, such as `101-main.py`. A numeric
+  suffix on the ID avoids collisions with other filenames in the submission.
 
 ### Upload Feedback Artefacts
 

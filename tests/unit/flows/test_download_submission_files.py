@@ -121,3 +121,54 @@ def test_download_submission_files_no_attachments(tmp_path: Path, settings: Sett
 
     assert result == []
     canvas.get_file.assert_not_called()
+
+
+@pytest.mark.local
+def test_download_keeps_duplicate_and_encoded_filenames(tmp_path: Path, settings: Settings) -> None:
+    course = Mock()
+    assignment = course.get_assignment.return_value
+    assignment.get_submission.return_value.id = 7
+    assignment.get_submission.return_value.attachments = [
+        {"id": 101, "filename": "main.py"},
+        {"id": 102, "filename": "main.py", "display_name": "main-1.py"},
+        {"id": 103, "filename": "opgave+1.py"},
+        {"id": 104, "filename": "L%C3%B8sning.py"},
+    ]
+    resources, canvas = _make_resources(course, settings)
+
+    def get_file(file_id: int) -> Mock:
+        file_obj = Mock()
+        file_obj.download.side_effect = lambda path: Path(path).write_text(str(file_id))
+        return file_obj
+
+    canvas.get_file.side_effect = get_file
+    payload = CorrectSubmissionPayload(assignment_id=5, submission_id=7)
+
+    paths = _download_submission_files(resources, payload, tmp_path)
+
+    assert [path.name for path in paths] == ["101-main.py", "main.py", "opgave 1.py", "Løsning.py"]
+    assert [path.read_text() for path in paths] == ["101", "102", "103", "104"]
+
+
+@pytest.mark.local
+def test_download_reserves_real_names_and_keeps_flat_paths(
+    tmp_path: Path,
+    settings: Settings,
+) -> None:
+    course = Mock()
+    assignment = course.get_assignment.return_value
+    assignment.get_submission.return_value.id = 7
+    assignment.get_submission.return_value.attachments = [
+        {"id": 1, "filename": "a%2Bb.py"},
+        {"id": 2, "display_name": "a+b.py"},
+        {"id": 3, "filename": "1-a%2Bb.py"},
+        {"id": 4, "filename": "dir%2Fpart%5Cname.py"},
+    ]
+    resources, _ = _make_resources(course, settings)
+    payload = CorrectSubmissionPayload(assignment_id=5, submission_id=7)
+
+    paths = _download_submission_files(resources, payload, tmp_path)
+
+    assert len(set(paths)) == 4
+    assert all(path.parent == tmp_path for path in paths)
+    assert [path.name for path in paths[1:]] == ["a+b.py", "1-a+b.py", "dir_part_name.py"]
