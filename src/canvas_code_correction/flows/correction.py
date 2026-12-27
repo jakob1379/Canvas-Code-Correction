@@ -376,6 +376,14 @@ def _extract_attachment_id(attachment: SubmissionAttachment | dict[str, object])
         return None
 
 
+def _normalize_attachment_name(value: object, *, encoded: bool) -> str | None:
+    if not isinstance(value, str) or not value:
+        return None
+    name = unquote_plus(value) if encoded else value
+    name = re.sub(r"[/\\\x00]", "_", name)
+    return None if name in {".", ".."} else name
+
+
 def _resolve_attachment_name(
     attachment: SubmissionAttachment | dict[str, object],
     file_obj: object,
@@ -384,11 +392,8 @@ def _resolve_attachment_name(
     for source in (attachment, file_obj):
         for key in ("filename", "display_name"):
             candidate = source.get(key) if isinstance(source, dict) else getattr(source, key, None)
-            if not isinstance(candidate, str) or not candidate:
-                continue
-            name = unquote_plus(candidate) if key == "filename" else candidate
-            name = re.sub(r"[/\\\x00]", "_", name)
-            if name not in {".", ".."}:
+            name = _normalize_attachment_name(candidate, encoded=key == "filename")
+            if name is not None:
                 return name
 
     identifier = _extract_attachment_id(attachment) or getattr(
