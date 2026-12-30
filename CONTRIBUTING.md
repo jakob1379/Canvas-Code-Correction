@@ -193,6 +193,17 @@ $ git commit -m "docs(reference): align course setup flags"
 $ git push origin <branch>
 ```
 
+### What the checks cover
+
+- `Test` checks out the head commit of your branch, not a merge with `main`. To
+  pick up a fix from `main`, rebase or merge `main` into your branch; a rerun is not
+  enough.
+- No check starts the services in `docker-compose.yml`. After you change an image
+  there, start the stack yourself.
+- SonarCloud analyses the repository on its own and does not read
+  `sonar-project.properties`, so the exclusions in that file have no effect on the
+  check.
+
 ## Troubleshooting
 
 | Problem | What to check |
