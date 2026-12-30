@@ -53,8 +53,13 @@ def mock_course_block() -> MagicMock:
 
 
 @pytest.mark.local
-def test_load_settings_from_course_block(mock_course_block: MagicMock) -> None:
+def test_load_settings_from_course_block(
+    mock_course_block: MagicMock,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Test load_settings_from_course_block with a mock block."""
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
     with patch.object(CourseConfigBlock, "load", return_value=mock_course_block):
         settings = load_settings_from_course_block("dummy-block")
         assert settings.canvas.api_url == mock_course_block.canvas_api_url
@@ -68,7 +73,7 @@ def test_load_settings_from_course_block(mock_course_block: MagicMock) -> None:
         assert settings.grader.work_pool_name == "test-pool"
         assert settings.grader.env == {}
         assert isinstance(settings.workspace.root, Path)
-        assert settings.workspace.root == Path("/tmp/ccc/workspaces")  # default
+        assert settings.workspace.root == tmp_path / "ccc" / "workspaces"  # default
         assert settings.webhook.secret is None
         assert settings.webhook.deployment_name is None
         assert settings.webhook.enabled is True
@@ -118,10 +123,11 @@ def test_canvas_settings_validation() -> None:
 
 
 @pytest.mark.local
-def test_workspace_settings_default() -> None:
+def test_workspace_settings_default(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Test WorkspaceSettings default root."""
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
     settings = WorkspaceSettings()
-    assert settings.root == Path("/tmp/ccc/workspaces")
+    assert settings.root == tmp_path / "ccc" / "workspaces"
 
 
 @pytest.mark.local
