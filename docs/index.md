@@ -95,6 +95,7 @@ $ uv run zensical build --strict --clean
 
 ## Notes for Contributors
 
-If you edit docs, apply [.docs-style-checklist.md](../.docs-style-checklist.md)
+If you edit docs, apply
+[.docs-style-checklist.md](https://github.com/jakob1379/Canvas-Code-Correction/blob/main/.docs-style-checklist.md)
 to the pages you touch. Prefer runnable commands, real outputs, direct language,
 and clear links to the next page a reader should open.

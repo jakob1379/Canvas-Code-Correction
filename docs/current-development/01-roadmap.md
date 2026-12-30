@@ -52,7 +52,8 @@ must be accompanied by updated documentation** in this site.
 
 Before you start:
 
-1. **Read the [contributing guidelines](../../CONTRIBUTING.md)** (if present)
+1. **Read the
+   [contributing guidelines](https://github.com/jakob1379/Canvas-Code-Correction/blob/main/CONTRIBUTING.md)**
    and the [architecture overview](../reference/01-architecture.md).
 2. **Discuss larger changes** by opening an issue first.
 3. **Follow the [Conventional Commits](https://www.conventionalcommits.org/)
