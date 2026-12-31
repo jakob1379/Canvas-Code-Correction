@@ -237,6 +237,11 @@ Or, for partial credit:
 ```
 
 CCC adds the lines together and sends the total to Canvas as the score.
+Blank lines count as zero. You can put a label before a colon, as in
+`Task 1: 5` or `Score: 10.5 points`. Only the text after the last colon
+counts. For `Question 2: 5/10`, CCC takes the numerator (5). It adds
+space-separated scores such as `1.5 2.5 3.5` (7.5). Scores and the running
+total must be finite. A non-empty line without a score raises an error.
 
 If the Canvas assignment displays its grade as **Complete/Incomplete**, CCC
 sends `complete` or `incomplete` instead. A submission is complete when the
