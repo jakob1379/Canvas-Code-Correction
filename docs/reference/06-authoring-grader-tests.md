@@ -104,20 +104,39 @@ script is invoked with a predefined **workspace layout** and a set of
 
 ```
 /workspace
+├── assets/              # Your grader files (read-only)
 ├── submission/          # Extracted files from the Canvas submission
-├── results.json         # JSON payload returned to CCC (created by your script)
-├── points.txt           # One numeric score per line (created by your script)
-└── comments.txt         # Plain‑text feedback for the student (created by your script)
+└── output/
+    ├── results.json     # JSON payload returned to CCC (created by your script)
+    ├── points.txt       # One numeric score per line (created by your script)
+    ├── comments.txt     # Plain‑text feedback for the student (created by your script)
+    └── errors.log       # Optional log added to the feedback zip (created by your script)
 ```
 
 ### Environment Variables
 
-| Variable            | Default                   | Purpose                                                |
-| ------------------- | ------------------------- | ------------------------------------------------------ |
-| `CCC_WORKSPACE_DIR` | `/workspace`              | Root directory of the mounted workspace.               |
-| `CCC_RESULTS_FILE`  | `/workspace/results.json` | Path where your script must write the JSON results.    |
-| `CCC_POINTS_FILE`   | `/workspace/points.txt`   | Path for the point(s) awarded (one value per line).    |
-| `CCC_COMMENTS_FILE` | `/workspace/comments.txt` | Path for the plain‑text feedback shown to the student. |
+| Variable            | Value                            | Purpose                                                |
+| ------------------- | -------------------------------- | ------------------------------------------------------ |
+| `CCC_WORKSPACE_DIR` | `/workspace`                     | Root directory of the mounted workspace.               |
+| `CCC_RESULTS_FILE`  | `/workspace/output/results.json` | Path where your script must write the JSON results.    |
+| `CCC_POINTS_FILE`   | `/workspace/output/points.txt`   | Path for the point(s) awarded (one value per line).    |
+| `CCC_COMMENTS_FILE` | `/workspace/output/comments.txt` | Path for the plain‑text feedback shown to the student. |
+
+CCC only collects regular files from `/workspace/output`. The working directory is
+`/workspace/submission`, so a relative path such as `points.txt` is not collected.
+
+If your grader writes to a fixed path in the submission folder, replace that path
+with the variable:
+
+```diff
+-echo "$points" > points.txt
+-echo "$feedback" > comments.txt
++echo "$points" > "$CCC_POINTS_FILE"
++echo "$feedback" > "$CCC_COMMENTS_FILE"
+```
+
+Write `errors.log`, and any other file CCC should collect, to `/workspace/output` as
+well.
 
 !!! note
     The container is ephemeral. Your grader should not rely on any state

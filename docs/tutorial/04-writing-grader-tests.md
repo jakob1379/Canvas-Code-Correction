@@ -13,10 +13,12 @@ container with a predefined directory structure:
 
 ```
 /workspace/
+├── assets/              # Your grader files (read-only)
 ├── submission/          # Extracted Canvas submission files
-├── results.json         # Structured results (JSON)
-├── points.txt           # Numeric scores (one per line)
-└── comments.txt         # Plain-text feedback for the student
+└── output/
+    ├── results.json     # Structured results (JSON)
+    ├── points.txt       # Numeric scores (one per line)
+    └── comments.txt     # Plain-text feedback for the student
 ```
 
 Key environment variables tell your script where these paths are:
@@ -27,7 +29,8 @@ Key environment variables tell your script where these paths are:
 - **`CCC_COMMENTS_FILE`** – path to write `comments.txt`
 
 Your script reads student files from the **submission directory** and writes the
-three output files.
+three output files to the paths in those variables. CCC ignores output written to
+the submission directory, which is also the working directory.
 
 ## 2. Create a Minimal Grader Script
 
@@ -145,7 +148,8 @@ failure. Always validate inputs before proceeding.
 
 ## 4. Examine Output Files
 
-After a successful run, inspect the three output files in the workspace root:
+After a successful run, inspect the three output files in the workspace root, where
+they land when the variables are not set:
 
 **`results.json`** – structured data for later analysis
 

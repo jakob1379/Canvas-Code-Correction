@@ -188,8 +188,8 @@ def test_full_correction_pipeline(
     asset_key = f"{prefix}/main.sh" if prefix else "main.sh"
     asset_content = b"""#!/bin/sh
 echo "Running test grader"
-echo "25.5" > points.txt
-echo "Good job!" > comments.txt
+echo "25.5" > "$CCC_POINTS_FILE"
+echo "Good job!" > "$CCC_COMMENTS_FILE"
 """
     s3_client.put_object(Bucket=bucket_name, Key=asset_key, Body=asset_content)
     print(f"Uploaded test asset to {bucket_name}/{asset_key}")
@@ -238,13 +238,14 @@ echo "Good job!" > comments.txt
             config,
             workspace_paths.submission_dir,
             workspace_paths.assets_dir,
+            workspace_paths.output_dir,
         )
         assert result.exit_code == 0
         assert "Running test grader" in result.stdout
 
         # Verify grader outputs
-        points_file = workspace_paths.submission_dir / "points.txt"
-        comments_file = workspace_paths.submission_dir / "comments.txt"
+        points_file = workspace_paths.output_dir / "points.txt"
+        comments_file = workspace_paths.output_dir / "comments.txt"
         assert points_file.exists()
         assert comments_file.exists()
         assert points_file.read_text().strip() == "25.5"
@@ -297,11 +298,12 @@ def test_full_correction_pipeline_offline_contract(tmp_path: Path) -> None:
         config: GraderConfig,
         submission_dir: Path,
         assets_dir: Path,
+        output_dir: Path,
     ) -> SimpleNamespace:
-        del config, assets_dir
-        (submission_dir / "points.txt").write_text("88.5\n")
-        (submission_dir / "feedback.txt").write_text("looks good\n")
-        (submission_dir / "errors.log").write_text("warning\n")
+        del config, submission_dir, assets_dir
+        (output_dir / "points.txt").write_text("88.5\n")
+        (output_dir / "feedback.txt").write_text("looks good\n")
+        (output_dir / "errors.log").write_text("warning\n")
         return SimpleNamespace(
             exit_code=0,
             timed_out=False,

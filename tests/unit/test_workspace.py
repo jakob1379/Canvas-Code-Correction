@@ -39,6 +39,7 @@ def test_workspace_paths() -> None:
     assert paths.root == root
     assert paths.submission_dir == submission_dir
     assert paths.assets_dir == assets_dir
+    assert paths.output_dir == root / "output"
 
 
 @patch("canvas_code_correction.flows.workspace.S3Bucket")
@@ -68,6 +69,7 @@ def test_prepare_workspace_with_submission_files(mock_s3_bucket_class, tmp_path:
     assert workspace_paths.root.exists()
     assert workspace_paths.submission_dir.exists()
     assert workspace_paths.assets_dir.exists()
+    assert workspace_paths.output_dir.exists()
 
     # Verify submission files copied
     for i, file_path in enumerate(submission_files):

@@ -152,6 +152,9 @@ def test_execute_in_workspace() -> None:
         assets_dir.mkdir()
         (assets_dir / "test.txt").write_text("test")
 
+        output_dir = Path(tmpdir) / "output"
+        output_dir.mkdir()
+
         config = GraderConfig(
             docker_image="alpine:latest",
             command=["ls", "/workspace/submission"],
@@ -160,7 +163,7 @@ def test_execute_in_workspace() -> None:
         executor = GraderExecutor()
 
         try:
-            result = executor.execute_in_workspace(config, submission_dir, assets_dir)
+            result = executor.execute_in_workspace(config, submission_dir, assets_dir, output_dir)
         except TypeError as e:
             if "resources" in str(e):
                 pytest.skip(f"Docker SDK incompatible: {e}")
