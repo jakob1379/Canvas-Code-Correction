@@ -97,9 +97,9 @@ class GraderExecutor:
         environment = {
             **config.environment,
             "CCC_WORKSPACE_DIR": "/workspace",
-            "CCC_RESULTS_FILE": "/workspace/submission/results.json",
-            "CCC_POINTS_FILE": "/workspace/submission/points.txt",
-            "CCC_COMMENTS_FILE": "/workspace/submission/comments.txt",
+            "CCC_RESULTS_FILE": "/workspace/output/results.json",
+            "CCC_POINTS_FILE": "/workspace/output/points.txt",
+            "CCC_COMMENTS_FILE": "/workspace/output/comments.txt",
         }
 
         docker_mounts = [
@@ -201,6 +201,7 @@ class GraderExecutor:
         config: GraderConfig,
         submission_dir: Path,
         assets_dir: Path,
+        output_dir: Path,
     ) -> ExecutionResult:
         """Execute grader in a prepared workspace."""
         mounts = [
@@ -213,6 +214,11 @@ class GraderExecutor:
                 source=assets_dir,
                 target=Path("/workspace/assets"),
                 read_only=True,
+            ),
+            MountPoint(
+                source=output_dir,
+                target=Path("/workspace/output"),
+                read_only=False,
             ),
         ]
         return self.execute(config, mounts)

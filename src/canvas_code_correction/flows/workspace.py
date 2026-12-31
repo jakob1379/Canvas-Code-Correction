@@ -17,6 +17,11 @@ class WorkspacePaths:
     submission_dir: Path
     assets_dir: Path
 
+    @property
+    def output_dir(self) -> Path:
+        """Folder the grader writes its results to."""
+        return self.root / "output"
+
 
 @dataclass(frozen=True)
 class WorkspaceConfig:
@@ -96,6 +101,7 @@ def prepare_workspace(
 
     _ensure_safe_directory(submission_dir)
     _ensure_safe_directory(assets_dir)
+    _ensure_safe_directory(workspace_root / "output")
 
     for file_path in submission_files:
         if not file_path.exists():
