@@ -143,11 +143,10 @@ class ResultCollector:
         )
 
     def _parse_line_numbers(self, line: str) -> list[float]:
-        numbers = re.findall(
-            r"[-+]?(?:(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?|\b(?:nan|inf(?:inity)?)\b)",
-            line,
-            re.IGNORECASE,
-        )
+        decimal = r"(?:\d+(?:\.\d*)?|\.\d+)"
+        exponent = r"(?:e[+-]?\d+)?"
+        nonfinite = r"\b(?:nan|inf|infinity)\b"
+        numbers = re.findall(rf"[-+]?(?:{decimal}{exponent}|{nonfinite})", line, re.IGNORECASE)
         result = []
         for num in numbers:
             parsed_num = self._parse_float(num)

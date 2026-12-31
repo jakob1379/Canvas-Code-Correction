@@ -182,8 +182,10 @@ def test_collect_rejects_nonfinite_points(tmp_path: Path, content: str) -> None:
     submission_dir = tmp_path / "submission"
     submission_dir.mkdir()
     (submission_dir / "points.txt").write_text(content)
+    collector = ResultCollector(tmp_path)
+
     with pytest.raises(ValueError, match="finite"):
-        ResultCollector(tmp_path).collect()
+        collector.collect()
 
 
 @pytest.mark.local
