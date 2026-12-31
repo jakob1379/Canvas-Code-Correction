@@ -22,29 +22,29 @@ from canvas_code_correction.collector import (
 def create_test_workspace(tmp_path: Path) -> Path:
     """Create a test workspace with sample grader outputs."""
     workspace = tmp_path / "workspace"
-    submission_dir = workspace / "submission"
-    submission_dir.mkdir(parents=True)
+    output_dir = workspace / "output"
+    output_dir.mkdir(parents=True)
 
     # Create points file with multiple numbers
-    points_file = submission_dir / "test_submission_points.txt"
+    points_file = output_dir / "test_submission_points.txt"
     points_file.write_text("10.5\n5.0\n2.5\n")
 
     # Create comments file
-    comments_file = submission_dir / "test_submission.txt"
+    comments_file = output_dir / "test_submission.txt"
     comments_file.write_text("Good work!\nNeeds improvement.\n")
 
     # Create artifacts zip
-    artifacts_zip = submission_dir / "artifacts.zip"
+    artifacts_zip = output_dir / "artifacts.zip"
     with zipfile.ZipFile(artifacts_zip, "w") as zf:
         zf.writestr("file1.txt", "content1")
         zf.writestr("file2.txt", "content2")
 
     # Create errors log
-    errors_log = submission_dir / "errors.log"
+    errors_log = output_dir / "errors.log"
     errors_log.write_text("Error 1\nError 2\n")
 
     # Create some other files
-    (submission_dir / "output.png").write_bytes(b"fake image data")
+    (output_dir / "output.png").write_bytes(b"fake image data")
 
     return workspace
 
@@ -99,11 +99,11 @@ def test_collect_no_submission_dir_name(tmp_path: Path) -> None:
 def test_collect_missing_points_file(tmp_path: Path) -> None:
     """Test collection when points file is missing."""
     workspace = tmp_path / "workspace"
-    submission_dir = workspace / "submission"
-    submission_dir.mkdir(parents=True)
+    output_dir = workspace / "output"
+    output_dir.mkdir(parents=True)
 
     # Only create comments, no points
-    (submission_dir / "comments.txt").write_text("No points here")
+    (output_dir / "comments.txt").write_text("No points here")
 
     collector = ResultCollector(workspace)
 
@@ -115,11 +115,11 @@ def test_collect_missing_points_file(tmp_path: Path) -> None:
 def test_collect_alternative_points_file(tmp_path: Path) -> None:
     """Test collection with alternative points file name."""
     workspace = tmp_path / "workspace"
-    submission_dir = workspace / "submission"
-    submission_dir.mkdir(parents=True)
+    output_dir = workspace / "output"
+    output_dir.mkdir(parents=True)
 
     # Create points.txt instead of *_points.txt
-    points_file = submission_dir / "points.txt"
+    points_file = output_dir / "points.txt"
     points_file.write_text("42.0\n")
 
     collector = ResultCollector(workspace)
@@ -153,9 +153,9 @@ def test_collect_parses_supported_points_formats(
 ) -> None:
     """Test points parsing through the public collect API."""
     workspace = tmp_path / "workspace"
-    submission_dir = workspace / "submission"
-    submission_dir.mkdir(parents=True)
-    (submission_dir / "points.txt").write_text(content)
+    output_dir = workspace / "output"
+    output_dir.mkdir(parents=True)
+    (output_dir / "points.txt").write_text(content)
 
     collector = ResultCollector(workspace)
     result = collector.collect()
@@ -179,9 +179,9 @@ def test_collect_parses_supported_points_formats(
     ],
 )
 def test_collect_rejects_nonfinite_points(tmp_path: Path, content: str) -> None:
-    submission_dir = tmp_path / "submission"
-    submission_dir.mkdir()
-    (submission_dir / "points.txt").write_text(content)
+    output_dir = tmp_path / "output"
+    output_dir.mkdir()
+    (output_dir / "points.txt").write_text(content)
     collector = ResultCollector(tmp_path)
 
     with pytest.raises(ValueError, match="finite"):
@@ -191,9 +191,9 @@ def test_collect_rejects_nonfinite_points(tmp_path: Path, content: str) -> None:
 @pytest.mark.local
 def test_collect_rejects_malformed_points_content(tmp_path: Path) -> None:
     workspace = tmp_path / "workspace"
-    submission_dir = workspace / "submission"
-    submission_dir.mkdir(parents=True)
-    (submission_dir / "points.txt").write_text(" / ")
+    output_dir = workspace / "output"
+    output_dir.mkdir(parents=True)
+    (output_dir / "points.txt").write_text(" / ")
 
     collector = ResultCollector(workspace)
 
@@ -205,14 +205,14 @@ def test_collect_rejects_malformed_points_content(tmp_path: Path) -> None:
 def test_create_feedback_zip(tmp_path: Path) -> None:
     """Test creation of feedback zip file."""
     workspace = tmp_path / "workspace"
-    submission_dir = workspace / "submission"
-    submission_dir.mkdir(parents=True)
+    output_dir = workspace / "output"
+    output_dir.mkdir(parents=True)
 
     # Create sample files
-    points_file = submission_dir / "points.txt"
+    points_file = output_dir / "points.txt"
     points_file.write_text("85.5\n")
 
-    errors_log = submission_dir / "errors.log"
+    errors_log = output_dir / "errors.log"
     errors_log.write_text("Some errors\n")
 
     collector = ResultCollector(workspace)
@@ -221,7 +221,7 @@ def test_create_feedback_zip(tmp_path: Path) -> None:
         points=85.5,
         points_file_content="85.5\n",
         comments="Good job!\n",
-        comments_file_path=submission_dir / "comments.txt",
+        comments_file_path=output_dir / "comments.txt",
         artifacts_zip_path=None,
         errors_log_path=errors_log,
         metadata=CollectionMetadata(),
@@ -372,11 +372,11 @@ def test_validate_result() -> None:
 
 
 @pytest.mark.local
-def test_collect_missing_submission_dir(tmp_path: Path) -> None:
-    """Test collection when submission directory doesn't exist."""
+def test_collect_missing_output_dir(tmp_path: Path) -> None:
+    """Test collection when output directory doesn't exist."""
     workspace = tmp_path / "workspace"
     collector = ResultCollector(workspace)
-    with pytest.raises(FileNotFoundError, match="Submission directory not found"):
+    with pytest.raises(FileNotFoundError, match="Output directory not found"):
         collector.collect()
 
 
@@ -384,10 +384,10 @@ def test_collect_missing_submission_dir(tmp_path: Path) -> None:
 def test_collect_without_comment_file_returns_none(tmp_path: Path) -> None:
     """Test comment discovery through the public collect API."""
     workspace = tmp_path / "workspace"
-    submission_dir = workspace / "submission"
-    submission_dir.mkdir(parents=True)
-    (submission_dir / "points.txt").write_text("10.0")
-    (submission_dir / ERRORS_LOG_FILENAME).write_text("")
+    output_dir = workspace / "output"
+    output_dir.mkdir(parents=True)
+    (output_dir / "points.txt").write_text("10.0")
+    (output_dir / ERRORS_LOG_FILENAME).write_text("")
 
     collector = ResultCollector(workspace)
     result = collector.collect()

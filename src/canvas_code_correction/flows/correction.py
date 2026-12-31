@@ -408,6 +408,7 @@ def execute_grader(
         config=config,
         submission_dir=workspace.submission_dir,
         assets_dir=workspace.assets_dir,
+        output_dir=workspace.output_dir,
     )
 
     return ExecutionSummary(
