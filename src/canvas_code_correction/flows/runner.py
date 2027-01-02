@@ -86,7 +86,7 @@ class SandboxPolicy(TypedDict):
 # grader. Fixed on purpose: no course setting reaches them.
 SANDBOX_POLICY: SandboxPolicy = {
     "cap_drop": ["ALL"],
-    "security_opt": ["no-new-privileges:true"],
+    "security_opt": ["no-new-privileges=true"],
     "pids_limit": 512,
     "nano_cpus": 1_000_000_000,
 }
