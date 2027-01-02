@@ -150,9 +150,9 @@ limit on the existing queue:
 $ uv run prefect work-queue set-concurrency-limit assignment-98765 1 --pool course-work-pool-12345-cs101
 ```
 
-At the course limit, Prefect starts waiting runs by queue priority, not by age. Each
-new queue gets a lower priority than the ones before it, so the assignment whose
-queue was created first goes first.
+At the course limit, Prefect starts waiting runs by queue priority, not by age: the
+queue with the lowest priority number goes first. A new queue gets the first free
+number, so an assignment whose queue was created earlier usually goes first.
 
 Runs over a limit wait until an earlier run finishes. To see them, follow
 [Monitoring Results](04-monitoring-results.md#see-waiting-and-active-runs).
