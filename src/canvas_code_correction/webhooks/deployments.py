@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Protocol, cast
 
 from prefect.client.orchestration import get_client
 from prefect.deployments.flow_runs import run_deployment
+from prefect.deployments.runner import EntrypointType
 from prefect.exceptions import ObjectNotFound, PrefectException
 
 from canvas_code_correction.webhooks import flows as webhook_flows
@@ -152,6 +153,7 @@ async def ensure_deployment(
             tags=["canvas-webhook", f"course:{course_block}"],
             print_next_steps=False,
             ignore_warnings=True,
+            entrypoint_type=EntrypointType.MODULE_PATH,
         )
 
         deployment_id = (
@@ -225,6 +227,7 @@ async def trigger_deployment(
                 "dry_run": _webhook_dry_run(),
             },
             timeout=0,  # No timeout
+            work_queue_name=f"assignment-{assignment_id}",
         )
         flow_run = await flow_run_result if isawaitable(flow_run_result) else flow_run_result
         flow_run = cast("FlowRun", flow_run)

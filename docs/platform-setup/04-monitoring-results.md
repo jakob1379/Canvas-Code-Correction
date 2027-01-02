@@ -38,6 +38,21 @@ Useful states:
 - `Failed`
 - `Pending`
 
+### See waiting and active runs
+
+List the webhook runs that wait for a worker or for a
+[concurrency limit](02-setting-up-prefect.md#limit-parallel-runs):
+
+```bash
+$ uv run prefect flow-run ls --flow-name webhook-correction-flow --state-type SCHEDULED
+```
+
+List the ones that are running now:
+
+```bash
+$ uv run prefect flow-run ls --flow-name webhook-correction-flow --state-type RUNNING
+```
+
 ### Read the logs
 
 ```bash

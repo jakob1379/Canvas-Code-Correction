@@ -5,6 +5,9 @@ from collections.abc import Iterator
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from prefect.client.orchestration import get_client
+from prefect.client.schemas.actions import WorkPoolCreate
+from prefect.deployments.runner import EntrypointType
 from prefect.exceptions import PrefectException
 from pydantic import HttpUrl, SecretStr
 
@@ -165,6 +168,7 @@ def test_ensure_deployment_success(mock_get_flow: MagicMock) -> None:
         tags=["canvas-webhook", "course:test-course"],
         print_next_steps=False,
         ignore_warnings=True,
+        entrypoint_type=EntrypointType.MODULE_PATH,
     )
 
 
@@ -211,6 +215,7 @@ def test_ensure_deployment_default_work_pool(mock_get_flow: MagicMock) -> None:
         tags=["canvas-webhook", "course:test-course"],
         print_next_steps=False,
         ignore_warnings=True,
+        entrypoint_type=EntrypointType.MODULE_PATH,
     )
 
 
@@ -373,6 +378,7 @@ def test_trigger_deployment_success(
             "dry_run": False,
         },
         timeout=0,
+        work_queue_name="assignment-123",
     )
 
 
@@ -484,6 +490,7 @@ def test_trigger_deployment_with_custom_name(
         tags=["canvas-webhook", "course:test-course"],
         print_next_steps=False,
         ignore_warnings=True,
+        entrypoint_type=EntrypointType.MODULE_PATH,
     )
     mock_run_deployment.assert_called_once_with(
         name="webhook-correction-flow/custom-deployment",
@@ -500,4 +507,32 @@ def test_trigger_deployment_with_custom_name(
             "dry_run": False,
         },
         timeout=0,
+        work_queue_name="assignment-123",
     )
+
+
+@pytest.mark.usefixtures("prefect_testing_environment")
+def test_trigger_deployment_respects_assignment_queue_limit(mock_settings: Settings) -> None:
+    """A limit on one assignment's queue holds back only that assignment's runs."""
+
+    async def trigger_and_poll() -> tuple[list[str | None], list[str | None]]:
+        async with get_client() as client:
+            await client.create_work_pool(WorkPoolCreate(name="test-pool", type="process"))
+            for assignment_id in (123, 123, 123, 456, 456):
+                result = await trigger_deployment(mock_settings, "test-course", assignment_id, 1)
+                assert result.success, result.error
+
+            queue = await client.read_work_queue_by_name("assignment-123", "test-pool")
+            await client.update_work_queue(queue.id, concurrency_limit=1)
+            triggered = await client.read_flow_runs()
+            offered = await client.get_scheduled_flow_runs_for_work_pool("test-pool")
+            return (
+                [run.work_queue_name for run in triggered],
+                [item.flow_run.work_queue_name for item in offered],
+            )
+
+    with patch("canvas_code_correction.webhooks.deployments.get_client", get_client):
+        triggered, offered = asyncio.run(trigger_and_poll())
+
+    assert sorted(triggered) == ["assignment-123"] * 3 + ["assignment-456"] * 2
+    assert sorted(offered) == ["assignment-123"] + ["assignment-456"] * 2

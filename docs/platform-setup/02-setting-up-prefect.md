@@ -118,6 +118,44 @@ $ ccc course run 98765 --course ccc-course-12345-cs101 --submission-id 54321 --d
 That verifies the course block loads and the flow can execute without posting
 results.
 
+## Limit Parallel Runs
+
+By default, a worker starts every waiting webhook run at once. Set a
+**concurrency limit** in Prefect to protect the worker host or a slow grader.
+
+To limit the whole course, set the limit on its **work pool**:
+
+```bash
+$ uv run prefect work-pool set-concurrency-limit course-work-pool-12345-cs101 4
+```
+
+Expected output:
+
+```text
+Set concurrency limit for work pool 'course-work-pool-12345-cs101' to 4
+```
+
+CCC puts each webhook run in a **work queue** named `assignment-<assignment-id>`,
+so you can also limit one assignment. Before its first run, create the queue with
+a limit:
+
+```bash
+$ uv run prefect work-queue create assignment-98765 --pool course-work-pool-12345-cs101 --limit 1
+```
+
+Prefect creates the queue on the assignment's first run. After that, change the
+limit on the existing queue:
+
+```bash
+$ uv run prefect work-queue set-concurrency-limit assignment-98765 1 --pool course-work-pool-12345-cs101
+```
+
+Runs over a limit wait until an earlier run finishes. To see them, follow
+[Monitoring Results](04-monitoring-results.md#see-waiting-and-active-runs).
+
+These limits cover webhook runs only. `ccc course run` grades one submission at a
+time and does not use the work pool.
+
 ## Troubleshooting
 
 ### The deployment command fails
