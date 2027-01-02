@@ -55,6 +55,8 @@ jobs:
         run: uv run --locked --no-build ruff check .
       - name: Run type checks
         run: uv run --locked --no-build pyrefly check src
+      - name: Build documentation
+        run: uv run --locked --no-build zensical build --strict --clean
       - name: Setup RustFS for testing
         if: env.CANVAS_API_TOKEN != ''
         run: |

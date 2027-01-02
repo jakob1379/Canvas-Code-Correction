@@ -302,8 +302,10 @@ test_sub (test_calc.TestCalc) ... ok
 
 ## Next Steps
 
-- See [Configuring a Course](../tutorials/02-configuring-a-course.md) to connect
-  your grader to a Canvas assignment.
-- Explore the [API Reference](../api/) for advanced integration options.
-- Check the [Troubleshooting](../troubleshooting/) guide if your grader does not
-  produce the expected results.
+- See [Configuring a Course](../platform-setup/01-configuring-course.md) to
+  connect your grader to a Canvas assignment.
+- Explore the [API Clients Reference](04-api-clients.md) for advanced integration
+  options.
+- Check the
+  [troubleshooting steps](../platform-setup/05-deploying-tests-to-ccc.md#troubleshooting)
+  if your grader does not produce the expected results.
