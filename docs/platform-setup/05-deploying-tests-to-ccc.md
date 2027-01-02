@@ -140,17 +140,13 @@ No tests for assignment 98765: main.sh is not in 'graders/12345-cs101/' of asset
 
 - If the message names the `graders/` prefix, the assignment has no tests of its
   own. Upload shared tests, including `main.sh`, to that prefix.
-- To give the assignment its own tests instead, run setup again. Setup stops while
-  the course block exists, so delete the block first:
-
-  ```bash
-  $ prefect block delete ccc-course-config/ccc-course-12345-cs101
-  ```
-
-  Then run `ccc course setup` with all the options you used before, and with
-  `--work-package` for every assignment that has its own tests, not only the new
-  one. The new block holds only what you pass in that run: settings you changed in
-  the old block yourself, such as `grader_command`, go back to their defaults.
+- To give the assignment its own tests instead, replace the course block, because
+  setup stops while it exists. Deleting the block loses everything in it, so first
+  note the options and `--work-package` mappings you set it up with, and any setting
+  you changed in it yourself, such as `grader_command`. Then run
+  `prefect block delete ccc-course-config/ccc-course-12345-cs101`, and run
+  `ccc course setup` again with the same options, the old mappings and the new one.
+  Put your own changes back afterwards.
 - If you used `--work-package`, confirm the package root contains either
   `grader/main.sh` or `assets/main.sh`. A root-level `main.sh` on its own is not
   a valid work package.
