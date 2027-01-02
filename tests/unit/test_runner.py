@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 import pytest
 from docker.errors import ImageNotFound
 
+from canvas_code_correction.flows.runner import SANDBOX_POLICY
 from canvas_code_correction.runner import (
     GraderConfig,
     GraderExecutor,
@@ -377,6 +378,19 @@ def test_execute_with_resource_limits(mock_docker) -> None:
     assert result.stderr == "stderr output"
     assert result.timed_out is False
     assert result.container_id == "test-container-id"
+
+
+@pytest.mark.local
+def test_execute_applies_the_sandbox_policy() -> None:
+    client = Mock()
+    client.containers.run.return_value.wait.return_value = {"StatusCode": 0}
+    client.containers.run.return_value.logs.return_value = b""
+    client.containers.run.return_value.id = "test-container-id"
+
+    GraderExecutor(client).execute(GraderConfig(docker_image="test/image:latest"), [])
+
+    call_kwargs = client.containers.run.call_args.kwargs
+    assert {name: call_kwargs.get(name) for name in SANDBOX_POLICY} == SANDBOX_POLICY
 
 
 @pytest.mark.local

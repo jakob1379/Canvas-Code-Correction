@@ -207,6 +207,13 @@ graph TD
 - **Unprivileged containers** – Each grader container can run as an
   unprivileged UID/GID and is removed after execution. Submission files live in
   a per-run workspace that is bind-mounted into the container.
+- **Sandbox policy** – Every grader container also runs under the fixed
+  `SANDBOX_POLICY` in `canvas_code_correction.flows.runner`, which no course
+  setting can change:
+    - all Linux capabilities are dropped
+    - processes cannot gain new privileges, for example through setuid binaries
+    - at most 512 processes and threads
+    - at most one CPU
 - **Network isolation** – Network is disabled by default unless explicitly
   required for dependencies.
 - **Secret management** – Canvas API tokens are stored using Prefect blocks or

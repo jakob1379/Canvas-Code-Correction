@@ -104,10 +104,11 @@ grades back to Canvas.
 ## Testing Strategy
 - Unit tests live in `tests/unit/` and run in CI on every push/PR.
 - Integration tests live in `tests/integration/` and require RustFS and Canvas
-  credentials.
+  credentials, except `tests/integration/runner`, which needs only Docker.
 - E2E tests live in `tests/e2e/` and require Docker plus Canvas credentials.
 - Local default `pytest` excludes `integration` and `e2e` via `pyproject.toml`.
-- CI only runs integration/e2e when Canvas secrets are available.
+- CI runs `tests/integration/runner` on every push/PR. The other integration tests
+  and e2e run only when Canvas secrets are available.
 
 ## Security & Compliance
 - Never commit `.env`, `.env.dev`, tokens, or webhook secrets.

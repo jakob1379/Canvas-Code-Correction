@@ -7,6 +7,7 @@ from canvas_code_correction.runner import (
     GraderExecutor,
     MountPoint,
     ResourceLimits,
+    create_default_grader_config,
 )
 
 
@@ -168,3 +169,46 @@ def test_execute_in_workspace(tmp_path: Path) -> None:
 
     assert result.exit_code == 0
     assert "code.py" in result.stdout
+
+
+@pytest.mark.integration
+@pytest.mark.skipif(not docker_available(), reason="Docker not available")
+@pytest.mark.parametrize(
+    ("script", "expected"),
+    [
+        pytest.param(
+            "grep CapBnd /proc/self/status",
+            "CapBnd:\t0000000000000000",
+            id="no-capabilities",
+        ),
+        pytest.param(
+            "grep NoNewPrivs /proc/self/status",
+            "NoNewPrivs:\t1",
+            id="no-new-privileges",
+        ),
+        pytest.param(
+            "i=0; while [ $i -lt 600 ]; do sleep 30 & i=$((i + 1)); done",
+            "can't fork",
+            id="process-limit",
+        ),
+        pytest.param("cat /sys/fs/cgroup/cpu.max", "100000 100000", id="cpu-limit"),
+        pytest.param(
+            "head -c 1100m /dev/zero | tail >/dev/null; echo exit $?",
+            "exit 137",
+            id="memory-limit",
+        ),
+        pytest.param("wget -T 5 -O- http://1.1.1.1", "Network unreachable", id="no-network"),
+        pytest.param("touch /probe", "Read-only file system", id="read-only-rootfs"),
+    ],
+)
+def test_sandbox_rule_holds_inside_the_container(script: str, expected: str) -> None:
+    """Probe each sandbox rule as root, the strongest user a grader image can have."""
+    config = create_default_grader_config(
+        docker_image="alpine:latest",
+        command=["sh", "-c", script],
+        timeout_seconds=60,
+    ).model_copy(update={"user": "0:0", "working_directory": Path("/")})
+
+    result = GraderExecutor().execute(config, mounts=[])
+
+    assert expected in result.stdout + result.stderr

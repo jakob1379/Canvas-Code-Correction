@@ -73,6 +73,25 @@ class ContainerRunKwargs(TypedDict, total=False):
     network_disabled: bool
 
 
+class SandboxPolicy(TypedDict):
+    """Docker `containers.run` keyword arguments that every grader container gets."""
+
+    cap_drop: list[str]
+    security_opt: list[str]
+    pids_limit: int
+    nano_cpus: int
+
+
+# The run-time options from https://docs.docker.com/engine/security/ that apply to a
+# grader. Fixed on purpose: no course setting reaches them.
+SANDBOX_POLICY: SandboxPolicy = {
+    "cap_drop": ["ALL"],
+    "security_opt": ["no-new-privileges=true"],
+    "pids_limit": 512,
+    "nano_cpus": 1_000_000_000,
+}
+
+
 class GraderExecutor:
     """Executes grader commands inside Docker containers with security constraints."""
 
@@ -140,6 +159,7 @@ class GraderExecutor:
                     user=user,
                     mounts=docker_mounts,
                     **run_kwargs,
+                    **SANDBOX_POLICY,
                     detach=True,
                     stdout=True,
                     stderr=True,
