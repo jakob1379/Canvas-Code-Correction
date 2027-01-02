@@ -43,7 +43,7 @@
     "docker": {
       "type": "object",
       "additionalProperties": false,
-      "description": "Metadata about the grader image build or runtime image.",
+      "description": "Metadata about the grader image build or runtime image. CCC does not read it: set the image with `ccc course setup --docker-image`.",
       "properties": {
         "image": {
           "type": "string",
@@ -77,12 +77,12 @@
         "source_directory": {
           "type": "string",
           "enum": ["grader", "assets"],
-          "description": "Directory in the work package that is mounted as /workspace/assets."
+          "description": "Directory in the work package that is mounted as /workspace/assets. When it is not set, CCC uses grader/ if it exists, otherwise assets/."
         },
         "entrypoint": {
           "type": "string",
           "default": "main.sh",
-          "description": "Entry-point file relative to source_directory."
+          "description": "Entry-point file relative to source_directory. CCC does not read it: the grader runs main.sh by default."
         }
       }
     },

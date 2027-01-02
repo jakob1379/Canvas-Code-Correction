@@ -8,7 +8,7 @@ import sys
 import tempfile
 from dataclasses import dataclass, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, TypedDict
+from typing import TYPE_CHECKING, Callable, Literal, TypedDict
 
 import requests
 import typer
@@ -79,6 +79,14 @@ DEFAULT_RUSTFS_SECRET_KEY = "rustfsadmin"  # noqa: S105 # nosec B105
 DEFAULT_AWS_REGION = "us-east-1"
 
 
+class WorkPackageAssets(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    source_directory: Literal["grader", "assets"] | None = Field(
+        default=None, exclude_if=lambda value: value is None
+    )
+
+
 class WorkPackageManifest(BaseModel):
     """The part of `work-package.yaml` that CCC reads; other keys pass through."""
 
@@ -86,6 +94,7 @@ class WorkPackageManifest(BaseModel):
 
     schema_version: int = 1
     assignment_ids: list[int] = Field(default_factory=list)
+    assets: WorkPackageAssets | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 @dataclass(frozen=True)
@@ -402,13 +411,17 @@ def _resolve_work_package_root(root: Path, *, console: Console) -> Path:
 
 
 def _resolve_work_package_asset_source_dir(root: Path, *, console: Console) -> Path:
-    for candidate_name in WORK_PACKAGE_ASSET_DIR_CANDIDATES:
+    manifest = _load_work_package_manifest(root / WORK_PACKAGE_MANIFEST_FILENAME, console=console)
+    declared = manifest.assets.source_directory if manifest.assets else None
+    candidate_names = (declared,) if declared else WORK_PACKAGE_ASSET_DIR_CANDIDATES
+    for candidate_name in candidate_names:
         candidate = root / candidate_name
         if candidate.is_dir():
             return candidate
 
-    candidate_list = " or ".join(f"`{name}/`" for name in WORK_PACKAGE_ASSET_DIR_CANDIDATES)
-    console.print(f"[red]Work-package root {root} must contain {candidate_list}[/red]")
+    candidate_list = " or ".join(f"`{name}/`" for name in candidate_names)
+    reason = f", which {WORK_PACKAGE_MANIFEST_FILENAME} asks for" if declared else ""
+    console.print(f"[red]Work-package root {root} must contain {candidate_list}{reason}[/red]")
     raise typer.Exit(1)
 
 

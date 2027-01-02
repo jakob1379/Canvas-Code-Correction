@@ -80,6 +80,16 @@ Only that asset directory is uploaded, so a `Dockerfile`, `.git/`, or a local
 scratch directory sitting next to it never reaches the bucket. A work-package
 root without a `grader/` or `assets/` directory is rejected.
 
+If the package has both directories, CCC uploads `grader/`. To choose the other
+one, name it in the package's `work-package.yaml`:
+
+```yaml
+assets:
+  source_directory: assets
+```
+
+Setup stops if the directory named there is missing.
+
 ## Step 3: Configure the Course Block
 
 Save the image and generated course settings into the course block:
