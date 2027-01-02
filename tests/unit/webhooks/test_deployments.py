@@ -4,11 +4,13 @@ import asyncio
 from collections.abc import Iterator
 from unittest.mock import AsyncMock, MagicMock, patch
 
+import httpx
 import pytest
 from prefect.client.orchestration import get_client
 from prefect.client.schemas.actions import WorkPoolCreate
+from prefect.client.schemas.filters import WorkPoolFilter, WorkPoolFilterName
 from prefect.deployments.runner import EntrypointType
-from prefect.exceptions import PrefectException
+from prefect.exceptions import PrefectException, PrefectHTTPStatusError
 from pydantic import HttpUrl, SecretStr
 
 from canvas_code_correction.config import (
@@ -511,6 +513,32 @@ def test_trigger_deployment_with_custom_name(
     )
 
 
+@patch("canvas_code_correction.webhooks.deployments.run_deployment")
+@patch("canvas_code_correction.webhooks.deployments.webhook_flows.webhook_correction_flow")
+def test_trigger_deployment_retries_when_parallel_webhook_creates_queue(
+    mock_get_flow: MagicMock,
+    mock_run_deployment: MagicMock,
+    mock_settings: Settings,
+) -> None:
+    """Prefect answers 409 when two first runs create the same assignment queue at once."""
+    mock_get_flow.name = "webhook-correction-flow"
+    mock_get_flow.deploy.return_value = "deployment-id-123"
+    request = httpx.Request("POST", "http://prefect.test/create_flow_run")
+    conflict = PrefectHTTPStatusError(
+        "409 Conflict",
+        request=request,
+        response=httpx.Response(httpx.codes.CONFLICT, request=request),
+    )
+    mock_run_deployment.side_effect = [conflict, MagicMock(id="flow-run-456")]
+
+    result = asyncio.run(trigger_deployment(mock_settings, "test-course", 123, 456))
+
+    assert result.success
+    assert result.flow_run_id == "flow-run-456"
+    first_call, second_call = mock_run_deployment.call_args_list
+    assert first_call == second_call
+
+
 @pytest.mark.usefixtures("prefect_testing_environment")
 def test_trigger_deployment_respects_assignment_queue_limit(mock_settings: Settings) -> None:
     """A limit on one assignment's queue holds back only that assignment's runs."""
@@ -524,7 +552,9 @@ def test_trigger_deployment_respects_assignment_queue_limit(mock_settings: Setti
 
             queue = await client.read_work_queue_by_name("assignment-123", "test-pool")
             await client.update_work_queue(queue.id, concurrency_limit=1)
-            triggered = await client.read_flow_runs()
+            triggered = await client.read_flow_runs(
+                work_pool_filter=WorkPoolFilter(name=WorkPoolFilterName(any_=["test-pool"])),
+            )
             offered = await client.get_scheduled_flow_runs_for_work_pool("test-pool")
             return (
                 [run.work_queue_name for run in triggered],
