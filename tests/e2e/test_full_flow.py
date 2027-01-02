@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import os
-import tempfile
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -138,6 +137,7 @@ def test_full_correction_pipeline(
     ensure_local_rustfs_block: bool,
     s3_client,
     ensure_test_bucket: str,
+    tmp_path: Path,
 ) -> None:
     """Test the full correction pipeline using real Canvas and RustFS."""
     # Skip if Canvas credentials not available
@@ -162,9 +162,7 @@ def test_full_correction_pipeline(
             path_prefix=rustfs_config["prefix"],
         ),
         grader=GraderSettings(),
-        workspace=WorkspaceSettings(
-            root=Path(os.getenv("CCC_WORKSPACE_ROOT", "/tmp/ccc/workspaces")),
-        ),
+        workspace=WorkspaceSettings(root=tmp_path / "workspaces"),
     )
 
     # Build Canvas resources
@@ -207,70 +205,64 @@ echo "Good job!" > "$CCC_COMMENTS_FILE"
     assert int(raw_user_id) == submission_id
 
     # Download submission files to temporary directory
-    with tempfile.TemporaryDirectory() as tmpdir:
-        tmp_path = Path(tmpdir)
-        files = _download_submission_files(resources, payload, tmp_path)
-        assert isinstance(files, list)
-        for file_path in files:
-            assert file_path.exists()
+    files = _download_submission_files(resources, payload, tmp_path)
+    assert isinstance(files, list)
+    for file_path in files:
+        assert file_path.exists()
 
-        # Prepare workspace
-        workspace_config = WorkspaceConfig(
-            workspace_root=settings.workspace.root,
-            bucket_block="local-rustfs",
-            path_prefix=rustfs_config["prefix"],
-            assignment_id=payload.assignment_id,
-            submission_id=payload.submission_id,
-        )
-        workspace_paths = prepare_workspace(workspace_config, files)
-        assert workspace_paths.submission_dir.exists()
-        assert workspace_paths.assets_dir.exists()
+    # Prepare workspace
+    workspace_config = WorkspaceConfig(
+        workspace_root=settings.workspace.root,
+        bucket_block="local-rustfs",
+        path_prefix=rustfs_config["prefix"],
+        assignment_id=payload.assignment_id,
+        submission_id=payload.submission_id,
+    )
+    workspace_paths = prepare_workspace(workspace_config, files)
+    assert workspace_paths.submission_dir.exists()
+    assert workspace_paths.assets_dir.exists()
 
-        # Run grader (simple test using alpine image)
-        config = GraderConfig(
-            docker_image="alpine:latest",
-            command=["sh", "/workspace/assets/main.sh"],
-            working_directory=Path("/workspace/submission"),
-            resource_limits=ResourceLimits(timeout_seconds=30),
-        )
-        executor = GraderExecutor()
-        result = executor.execute_in_workspace(
-            config,
-            workspace_paths.submission_dir,
-            workspace_paths.assets_dir,
-            workspace_paths.output_dir,
-        )
-        assert result.exit_code == 0
-        assert "Running test grader" in result.stdout
+    # Run grader (simple test using alpine image)
+    config = GraderConfig(
+        docker_image="alpine:latest",
+        command=["sh", "/workspace/assets/main.sh"],
+        working_directory=Path("/workspace/submission"),
+        resource_limits=ResourceLimits(timeout_seconds=30),
+    )
+    executor = GraderExecutor()
+    result = executor.execute_in_workspace(
+        config,
+        workspace_paths.submission_dir,
+        workspace_paths.assets_dir,
+        workspace_paths.output_dir,
+    )
+    assert result.exit_code == 0
+    assert "Running test grader" in result.stdout
 
-        # Verify grader outputs
-        points_file = workspace_paths.output_dir / "points.txt"
-        comments_file = workspace_paths.output_dir / "comments.txt"
-        assert points_file.exists()
-        assert comments_file.exists()
-        assert points_file.read_text().strip() == "25.5"
-        assert comments_file.read_text().strip() == "Good job!"
+    # Verify grader outputs
+    points_file = workspace_paths.output_dir / "points.txt"
+    comments_file = workspace_paths.output_dir / "comments.txt"
+    assert points_file.exists()
+    assert comments_file.exists()
+    assert points_file.read_text().strip() == "25.5"
+    assert comments_file.read_text().strip() == "Good job!"
 
-        # Test uploader (dry-run)
-        uploader = CanvasUploader(first_submission)
-        config = UploadConfig(dry_run=True, upload_comments=True, upload_grades=True)
+    # Test uploader (dry-run)
+    uploader = CanvasUploader(first_submission)
+    config = UploadConfig(dry_run=True, upload_comments=True, upload_grades=True)
 
-        # Create feedback zip
-        with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tmp:
-            zip_path = Path(tmp.name)
-            with zipfile.ZipFile(zip_path, "w") as zf:
-                zf.writestr("points.txt", "25.5")
-                zf.writestr("comments.txt", "Good job!")
+    # Create feedback zip
+    zip_path = tmp_path / "feedback.zip"
+    with zipfile.ZipFile(zip_path, "w") as zf:
+        zf.writestr("points.txt", "25.5")
+        zf.writestr("comments.txt", "Good job!")
 
-        try:
-            feedback_result = uploader.upload_feedback(zip_path, config=config)
-            grade_result = uploader.upload_grade("25.5", config=config)
-            assert feedback_result.success is True
-            assert grade_result.success is True
-            assert feedback_result.details.get("dry_run") is True
-            assert grade_result.details.get("dry_run") is True
-        finally:
-            zip_path.unlink(missing_ok=True)
+    feedback_result = uploader.upload_feedback(zip_path, config=config)
+    grade_result = uploader.upload_grade("25.5", config=config)
+    assert feedback_result.success is True
+    assert grade_result.success is True
+    assert feedback_result.details.get("dry_run") is True
+    assert grade_result.details.get("dry_run") is True
 
     print("✓ Full pipeline test passed")
 

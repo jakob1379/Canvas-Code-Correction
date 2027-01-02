@@ -1,5 +1,6 @@
 """Unit tests for configuration module."""
 
+import tempfile
 from pathlib import Path
 from typing import cast
 from unittest.mock import MagicMock, patch
@@ -53,7 +54,9 @@ def mock_course_block() -> MagicMock:
 
 
 @pytest.mark.local
-def test_load_settings_from_course_block(mock_course_block: MagicMock) -> None:
+def test_load_settings_from_course_block(
+    mock_course_block: MagicMock,
+) -> None:
     """Test load_settings_from_course_block with a mock block."""
     with patch.object(CourseConfigBlock, "load", return_value=mock_course_block):
         settings = load_settings_from_course_block("dummy-block")
@@ -68,7 +71,9 @@ def test_load_settings_from_course_block(mock_course_block: MagicMock) -> None:
         assert settings.grader.work_pool_name == "test-pool"
         assert settings.grader.env == {}
         assert isinstance(settings.workspace.root, Path)
-        assert settings.workspace.root == Path("/tmp/ccc/workspaces")  # default
+        assert (
+            settings.workspace.root == Path(tempfile.gettempdir()) / "ccc" / "workspaces"
+        )  # default
         assert settings.webhook.secret is None
         assert settings.webhook.deployment_name is None
         assert settings.webhook.enabled is True
@@ -121,7 +126,7 @@ def test_canvas_settings_validation() -> None:
 def test_workspace_settings_default() -> None:
     """Test WorkspaceSettings default root."""
     settings = WorkspaceSettings()
-    assert settings.root == Path("/tmp/ccc/workspaces")
+    assert settings.root == Path(tempfile.gettempdir()) / "ccc" / "workspaces"
 
 
 @pytest.mark.local

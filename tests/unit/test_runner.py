@@ -232,7 +232,7 @@ def test_execute_docker_error(mock_docker) -> None:
 @patch("canvas_code_correction.flows.runner.docker")
 @pytest.mark.local
 @patch("canvas_code_correction.flows.runner.Mount")
-def test_execute_in_workspace(mock_mount, mock_docker) -> None:
+def test_execute_in_workspace(mock_mount, mock_docker, tmp_path: Path) -> None:
     """Test execute_in_workspace convenience method."""
 
     # Create a real exception class for DockerException
@@ -261,8 +261,8 @@ def test_execute_in_workspace(mock_mount, mock_docker) -> None:
 
     executor = GraderExecutor()
     config = GraderConfig(docker_image="test/image:latest")
-    submission_dir = Path("/tmp/submission")
-    assets_dir = Path("/tmp/assets")
+    submission_dir = tmp_path / "submission"
+    assets_dir = tmp_path / "assets"
 
     # Create the directories so they exist for mounting
     submission_dir.mkdir(parents=True, exist_ok=True)
@@ -309,14 +309,6 @@ def test_execute_in_workspace(mock_mount, mock_docker) -> None:
     assert len(mounts) == 3
 
     assert result.exit_code == 0
-
-    # Clean up test directories
-    import shutil
-
-    if submission_dir.exists():
-        shutil.rmtree(submission_dir)
-    if assets_dir.exists():
-        shutil.rmtree(assets_dir)
 
 
 @pytest.mark.local

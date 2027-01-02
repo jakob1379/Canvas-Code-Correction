@@ -1,4 +1,3 @@
-import tempfile
 from pathlib import Path
 
 import pytest
@@ -55,42 +54,41 @@ def test_grader_executor_simple_command() -> None:
 
 @pytest.mark.integration
 @pytest.mark.skipif(not docker_available(), reason="Docker not available")
-def test_grader_executor_with_mounts() -> None:
+def test_grader_executor_with_mounts(tmp_path: Path) -> None:
     """Test executing a command with mounted directories."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        submission_dir = Path(tmpdir) / "submission"
-        submission_dir.mkdir()
-        (submission_dir / "test.py").write_text("print('hello')")
+    submission_dir = tmp_path / "submission"
+    submission_dir.mkdir()
+    (submission_dir / "test.py").write_text("print('hello')")
 
-        assets_dir = Path(tmpdir) / "assets"
-        assets_dir.mkdir()
-        (assets_dir / "data.txt").write_text("some data")
+    assets_dir = tmp_path / "assets"
+    assets_dir.mkdir()
+    (assets_dir / "data.txt").write_text("some data")
 
-        mounts = [
-            MountPoint(
-                source=submission_dir,
-                target=Path("/workspace/submission"),
-                read_only=False,
-            ),
-            MountPoint(source=assets_dir, target=Path("/workspace/assets"), read_only=True),
-        ]
+    mounts = [
+        MountPoint(
+            source=submission_dir,
+            target=Path("/workspace/submission"),
+            read_only=False,
+        ),
+        MountPoint(source=assets_dir, target=Path("/workspace/assets"), read_only=True),
+    ]
 
-        config = GraderConfig(
-            docker_image="alpine:latest",
-            command=["cat", "/workspace/submission/test.py"],
-            resource_limits=ResourceLimits(),
-        )
-        executor = GraderExecutor()
+    config = GraderConfig(
+        docker_image="alpine:latest",
+        command=["cat", "/workspace/submission/test.py"],
+        resource_limits=ResourceLimits(),
+    )
+    executor = GraderExecutor()
 
-        try:
-            result = executor.execute(config, mounts=mounts)
-        except TypeError as e:
-            if "resources" in str(e):
-                pytest.skip(f"Docker SDK incompatible: {e}")
-            raise
+    try:
+        result = executor.execute(config, mounts=mounts)
+    except TypeError as e:
+        if "resources" in str(e):
+            pytest.skip(f"Docker SDK incompatible: {e}")
+        raise
 
-        assert result.exit_code == 0
-        assert "print('hello')" in result.stdout
+    assert result.exit_code == 0
+    assert "print('hello')" in result.stdout
 
 
 @pytest.mark.integration
@@ -141,33 +139,32 @@ def test_grader_executor_invalid_image() -> None:
 
 @pytest.mark.integration
 @pytest.mark.skipif(not docker_available(), reason="Docker not available")
-def test_execute_in_workspace() -> None:
+def test_execute_in_workspace(tmp_path: Path) -> None:
     """Test the convenience method that sets up mounts automatically."""
-    with tempfile.TemporaryDirectory() as tmpdir:
-        submission_dir = Path(tmpdir) / "submission"
-        submission_dir.mkdir()
-        (submission_dir / "code.py").write_text("x = 1")
+    submission_dir = tmp_path / "submission"
+    submission_dir.mkdir()
+    (submission_dir / "code.py").write_text("x = 1")
 
-        assets_dir = Path(tmpdir) / "assets"
-        assets_dir.mkdir()
-        (assets_dir / "test.txt").write_text("test")
+    assets_dir = tmp_path / "assets"
+    assets_dir.mkdir()
+    (assets_dir / "test.txt").write_text("test")
 
-        output_dir = Path(tmpdir) / "output"
-        output_dir.mkdir()
+    output_dir = tmp_path / "output"
+    output_dir.mkdir()
 
-        config = GraderConfig(
-            docker_image="alpine:latest",
-            command=["ls", "/workspace/submission"],
-            resource_limits=ResourceLimits(),
-        )
-        executor = GraderExecutor()
+    config = GraderConfig(
+        docker_image="alpine:latest",
+        command=["ls", "/workspace/submission"],
+        resource_limits=ResourceLimits(),
+    )
+    executor = GraderExecutor()
 
-        try:
-            result = executor.execute_in_workspace(config, submission_dir, assets_dir, output_dir)
-        except TypeError as e:
-            if "resources" in str(e):
-                pytest.skip(f"Docker SDK incompatible: {e}")
-            raise
+    try:
+        result = executor.execute_in_workspace(config, submission_dir, assets_dir, output_dir)
+    except TypeError as e:
+        if "resources" in str(e):
+            pytest.skip(f"Docker SDK incompatible: {e}")
+        raise
 
-        assert result.exit_code == 0
-        assert "code.py" in result.stdout
+    assert result.exit_code == 0
+    assert "code.py" in result.stdout
