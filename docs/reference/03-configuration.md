@@ -141,8 +141,9 @@ after setup.
 Before the grader starts, CCC checks that each file `grader_command` names in
 `/workspace/assets` was downloaded. If one is missing, the run fails with
 `No tests for assignment ...`. The check covers arguments that are a plain path,
-such as `/workspace/assets/main.sh`, and skips shell strings like
-`sh -c "/workspace/assets/main.sh --strict"`.
+such as `/workspace/assets/main.sh`. It skips everything else, such as shell
+strings (`sh -c "/workspace/assets/main.sh --strict"`), globs, pytest node IDs,
+paths with spaces, and `/workspace/assets` itself.
 
 ## Environment Variables
 

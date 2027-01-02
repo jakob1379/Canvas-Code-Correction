@@ -238,6 +238,7 @@ def test_prepare_workspace_task_fails_when_the_grader_script_is_missing(
         (["pytest", "/workspace/assets/tests"], ["tests/test_a.py"]),
         (["pytest", "/workspace/assets/tests/test_a.py::test_x"], ["tests/test_a.py"]),
         (["sh", "-c", "/workspace/assets/main.sh --strict"], ["main.sh"]),
+        (["sh", "-c", "/workspace/assets/run-*.sh"], ["run-a.sh"]),
         (["python", "/opt/grader/run.py"], []),
     ],
 )

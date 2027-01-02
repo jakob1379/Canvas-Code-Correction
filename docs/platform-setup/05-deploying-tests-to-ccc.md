@@ -63,8 +63,8 @@ An assignment gets its tests from one of two places:
   uploads them.
 - **Shared tests**: every other assignment uses the course's assets prefix,
   `graders/<course-id>-<slugified-course-code>/`. Setup uploads nothing there.
-  After setup, upload the files yourself with any S3 client, to the bucket that
-  setup prints as `Using assets bucket`.
+  After setup (Step 3), upload the files yourself with any S3 client, to the
+  bucket that setup prints as `Using assets bucket`.
 
 Shared tests should include at least:
 
@@ -139,8 +139,18 @@ No tests for assignment 98765: main.sh is not in 'graders/12345-cs101/' of asset
 ```
 
 - If the message names the `graders/` prefix, the assignment has no tests of its
-  own. Map it with `--work-package`, or upload shared tests to that prefix.
-- Confirm that the prefix in the message contains `main.sh`.
+  own. Upload shared tests, including `main.sh`, to that prefix.
+- To give the assignment its own tests instead, run setup again. Setup stops while
+  the course block exists, so delete the block first:
+
+  ```bash
+  $ prefect block delete ccc-course-config/ccc-course-12345-cs101
+  ```
+
+  Then run `ccc course setup` with all the options you used before, and with
+  `--work-package` for every assignment that has its own tests, not only the new
+  one. The new block holds only what you pass in that run: settings you changed in
+  the old block yourself, such as `grader_command`, go back to their defaults.
 - If you used `--work-package`, confirm the package root contains either
   `grader/main.sh` or `assets/main.sh`. A root-level `main.sh` on its own is not
   a valid work package.
