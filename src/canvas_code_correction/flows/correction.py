@@ -5,9 +5,11 @@ from __future__ import annotations
 import math
 import re
 import tempfile
+from collections import Counter
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Protocol, cast
+from urllib.parse import unquote_plus
 
 from prefect import flow, task
 
@@ -295,7 +297,7 @@ def download_submission_files(
     )
 
     attachments = getattr(submission, "attachments", None) or []
-    downloaded_files: list[Path] = []
+    pending = []
 
     for attachment in attachments:
         attachment_id = _extract_attachment_id(attachment)
@@ -304,8 +306,23 @@ def download_submission_files(
 
         file_obj = resources.canvas.get_file(attachment_id)
         filename = _resolve_attachment_name(attachment, file_obj)
-        local_path = destination / filename
-        local_path.parent.mkdir(parents=True, exist_ok=True)
+        pending.append((attachment_id, filename, file_obj))
+
+    # Reserve original names first so a generated prefix cannot displace a real file.
+    remaining = Counter(name for _, name, _ in pending)
+    reserved = set(remaining)
+    downloaded_files: list[Path] = []
+    for attachment_id, filename, file_obj in pending:
+        candidate = filename
+        remaining[filename] -= 1
+        if remaining[filename]:
+            candidate = f"{attachment_id}-{filename}"
+            suffix = 1
+            while candidate in reserved:
+                candidate = f"{attachment_id}-{suffix}-{filename}"
+                suffix += 1
+            reserved.add(candidate)
+        local_path = destination / candidate
         file_obj.download(local_path.as_posix())
         downloaded_files.append(local_path)
 
@@ -359,35 +376,25 @@ def _extract_attachment_id(attachment: SubmissionAttachment | dict[str, object])
         return None
 
 
+def _normalize_attachment_name(value: object, *, encoded: bool) -> str | None:
+    if not isinstance(value, str) or not value:
+        return None
+    name = unquote_plus(value) if encoded else value
+    name = re.sub(r"[/\\\x00]", "_", name)
+    return None if name in {".", ".."} else name
+
+
 def _resolve_attachment_name(
     attachment: SubmissionAttachment | dict[str, object],
     file_obj: object,
 ) -> str:
-    candidates = []
-
-    if isinstance(attachment, dict):
-        attachment_dict = cast("dict[str, object]", attachment)
-        candidates.extend(
-            [attachment_dict.get("filename"), attachment_dict.get("display_name")],
-        )
-    else:
-        candidates.extend(
-            [
-                getattr(attachment, "filename", None),
-                getattr(attachment, "display_name", None),
-            ],
-        )
-
-    candidates.extend(
-        [
-            getattr(file_obj, "filename", None),
-            getattr(file_obj, "display_name", None),
-        ],
-    )
-
-    for candidate in candidates:
-        if isinstance(candidate, str) and candidate:
-            return candidate
+    # Canvas encodes stored filenames, but display names are already plain text.
+    for source in (attachment, file_obj):
+        for key in ("filename", "display_name"):
+            candidate = source.get(key) if isinstance(source, dict) else getattr(source, key, None)
+            name = _normalize_attachment_name(candidate, encoded=key == "filename")
+            if name is not None:
+                return name
 
     identifier = _extract_attachment_id(attachment) or getattr(
         file_obj,
