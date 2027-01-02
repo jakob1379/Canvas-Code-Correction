@@ -107,7 +107,7 @@ who haven't submitted anything, unless you pass `--force`.
 | --- | --- | --- |
 | `ASSIGNMENT_ID` | Canvas assignment ID | required |
 | `--submission-id` | Limit the run to one submission | batch mode |
-| `--course`, `-c` | Course block name | `default-course` |
+| `--course`, `-c` | Course block name | required |
 | `--download-dir` | Directory for downloaded files | temporary directory |
 | `--dry-run` | Skip upload side effects | disabled |
 | `--force` | Also grade students who submitted nothing | disabled |

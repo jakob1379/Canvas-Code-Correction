@@ -86,12 +86,10 @@ worker_app = typer.Typer(help="Manage course-scoped workers", rich_markup_mode="
 @course_app.command("run")
 def course_run(
     assignment_id: int,
+    course: Annotated[str, typer.Option("--course", "-c", help="Course block name to load")],
     submission_id: Annotated[
         int | None, typer.Option("--submission-id", help="Limit the run to one submission")
     ] = None,
-    course: Annotated[
-        str, typer.Option("--course", "-c", help="Course block name to load")
-    ] = "default-course",
     download_dir: Annotated[
         str | None, typer.Option("--download-dir", help="Directory for downloaded files")
     ] = None,

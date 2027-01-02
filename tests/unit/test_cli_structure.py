@@ -79,6 +79,13 @@ class TestCLICommandStructure:
         assert "--download-dir" in plain(result.output)
         assert "--dry-run" in plain(result.output)
 
+    def test_course_run_requires_course(self, cli_runner: CliRunner) -> None:
+        """Test that leaving out --course is a usage error."""
+        result = cli_runner.invoke(app, ["course", "run", "12345"], env={"COLUMNS": "200"})
+
+        assert result.exit_code == 2
+        assert "Missing option '--course'" in plain(result.output)
+
     def test_system_help_shows_subcommands(self, cli_runner: CliRunner) -> None:
         """Test that system group shows all subcommands."""
         result = cli_runner.invoke(app, ["system", "--help"])
