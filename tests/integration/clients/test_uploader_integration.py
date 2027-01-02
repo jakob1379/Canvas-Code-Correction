@@ -1,5 +1,4 @@
 import os
-import tempfile
 import zipfile
 from pathlib import Path
 
@@ -69,27 +68,23 @@ def test_uploader_initialization_live() -> None:
 
 
 @pytest.mark.integration
-def test_upload_feedback_dry_run_live() -> None:
+def test_upload_feedback_dry_run_live(tmp_path: Path) -> None:
     """Test feedback upload dry-run with real Canvas API (no side effects)."""
     _, submission = build_resources_or_skip()
 
     uploader = CanvasUploader(submission)
 
     # Create a dummy feedback zip file
-    with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tmp:
-        tmp_path = Path(tmp.name)
-        with zipfile.ZipFile(tmp_path, "w") as zf:
-            zf.writestr("feedback.txt", "Test feedback content")
+    feedback_file = tmp_path / "feedback.zip"
+    with zipfile.ZipFile(feedback_file, "w") as zf:
+        zf.writestr("feedback.txt", "Test feedback content")
 
-    try:
-        config = UploadConfig(dry_run=True, upload_comments=True)
-        result = uploader.upload_feedback(tmp_path, config=config)
-        assert result.success is True
-        assert result.details.get("dry_run") is True
-        assert "dry run" in result.message.lower()
-        assert result.duplicate is False  # Should not check duplicates in dry_run
-    finally:
-        tmp_path.unlink(missing_ok=True)
+    config = UploadConfig(dry_run=True, upload_comments=True)
+    result = uploader.upload_feedback(feedback_file, config=config)
+    assert result.success is True
+    assert result.details.get("dry_run") is True
+    assert "dry run" in result.message.lower()
+    assert result.duplicate is False  # Should not check duplicates in dry_run
 
 
 @pytest.mark.integration
@@ -108,30 +103,26 @@ def test_upload_grade_dry_run_live() -> None:
 
 
 @pytest.mark.integration
-def test_upload_feedback_and_grade_dry_run_live() -> None:
+def test_upload_feedback_and_grade_dry_run_live(tmp_path: Path) -> None:
     """Test combined feedback and grade upload dry-run."""
     _, submission = build_resources_or_skip()
 
     uploader = CanvasUploader(submission)
 
     # Create dummy feedback zip
-    with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tmp:
-        tmp_path = Path(tmp.name)
-        with zipfile.ZipFile(tmp_path, "w") as zf:
-            zf.writestr("feedback.txt", "Test feedback content")
+    feedback_file = tmp_path / "feedback.zip"
+    with zipfile.ZipFile(feedback_file, "w") as zf:
+        zf.writestr("feedback.txt", "Test feedback content")
 
-    try:
-        config = UploadConfig(dry_run=True, upload_comments=True, upload_grades=True)
-        batch_result = uploader.upload_feedback_and_grade(
-            feedback_file=tmp_path,
-            grade="90.0",
-            config=config,
-        )
-        assert batch_result.feedback is not None
-        assert batch_result.grade is not None
-        assert batch_result.feedback.success is True
-        assert batch_result.grade.success is True
-        assert batch_result.feedback.details.get("dry_run") is True
-        assert batch_result.grade.details.get("dry_run") is True
-    finally:
-        tmp_path.unlink(missing_ok=True)
+    config = UploadConfig(dry_run=True, upload_comments=True, upload_grades=True)
+    batch_result = uploader.upload_feedback_and_grade(
+        feedback_file=feedback_file,
+        grade="90.0",
+        config=config,
+    )
+    assert batch_result.feedback is not None
+    assert batch_result.grade is not None
+    assert batch_result.feedback.success is True
+    assert batch_result.grade.success is True
+    assert batch_result.feedback.details.get("dry_run") is True
+    assert batch_result.grade.details.get("dry_run") is True

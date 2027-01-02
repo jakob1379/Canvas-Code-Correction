@@ -1,6 +1,5 @@
 """Unit tests for the CanvasUploader."""
 
-import tempfile
 from pathlib import Path
 from typing import cast
 from unittest.mock import MagicMock, Mock, patch
@@ -257,7 +256,7 @@ def test_refresh_submission_without_assignment_is_explicit() -> None:
 
 
 @pytest.mark.local
-def test_upload_feedback_success() -> None:
+def test_upload_feedback_success(tmp_path: Path) -> None:
     """Test successful feedback upload."""
     mock_submission = Mock()
     mock_submission.submission_comments = []  # No existing comments
@@ -266,45 +265,37 @@ def test_upload_feedback_success() -> None:
     uploader = CanvasUploader(mock_submission)
 
     # Create a real temporary file
-    import tempfile
+    feedback_file = tmp_path / "feedback.zip"
+    feedback_file.write_bytes(b"test content")
 
-    with tempfile.NamedTemporaryFile(suffix=".zip", delete=False) as tmp:
-        tmp.write(b"test content")
-        tmp_path = Path(tmp.name)
+    config = UploadConfig(check_duplicates=False)
+    result = uploader.upload_feedback(feedback_file, config)
 
-    try:
-        config = UploadConfig(check_duplicates=False)
-        result = uploader.upload_feedback(tmp_path, config)
+    # Should have called upload_comment
+    mock_submission.upload_comment.assert_called_once_with(str(feedback_file))
 
-        # Should have called upload_comment
-        mock_submission.upload_comment.assert_called_once_with(str(tmp_path))
-
-        assert result.success is True
-        assert "uploaded successfully" in result.message
-        assert result.comment_posted is True
-        assert result.duplicate is False
-    finally:
-        tmp_path.unlink()
+    assert result.success is True
+    assert "uploaded successfully" in result.message
+    assert result.comment_posted is True
+    assert result.duplicate is False
 
 
 @pytest.mark.local
-def test_upload_feedback_comments_disabled() -> None:
+def test_upload_feedback_comments_disabled(tmp_path: Path) -> None:
     """Test upload_feedback when comments upload is disabled."""
     mock_submission = Mock()
     uploader = CanvasUploader(mock_submission)
 
-    with tempfile.NamedTemporaryFile(suffix=".zip") as tmp:
-        tmp_path = Path(tmp.name)
-        tmp.write(b"test")
-        tmp.flush()
+    feedback_file = tmp_path / "feedback.zip"
+    feedback_file.write_bytes(b"test")
 
-        config = UploadConfig(upload_comments=False)
-        result = uploader.upload_feedback(tmp_path, config)
+    config = UploadConfig(upload_comments=False)
+    result = uploader.upload_feedback(feedback_file, config)
 
-        assert result.success is True
-        assert "comments upload disabled" in result.message.lower()
-        assert result.comment_posted is False
-        assert not mock_submission.upload_comment.called
+    assert result.success is True
+    assert "comments upload disabled" in result.message.lower()
+    assert result.comment_posted is False
+    assert not mock_submission.upload_comment.called
 
 
 @pytest.mark.local
@@ -379,7 +370,7 @@ def test_upload_grade_grades_disabled() -> None:
 
 
 @pytest.mark.local
-def test_upload_feedback_and_grade() -> None:
+def test_upload_feedback_and_grade(tmp_path: Path) -> None:
     """Test upload_feedback_and_grade convenience method."""
     mock_submission = Mock()
     mock_submission.grade = "75.0"
@@ -388,23 +379,21 @@ def test_upload_feedback_and_grade() -> None:
 
     uploader = CanvasUploader(mock_submission)
 
-    with tempfile.NamedTemporaryFile(suffix=".zip") as tmp:
-        tmp_path = Path(tmp.name)
-        tmp.write(b"test")
-        tmp.flush()
+    feedback_file = tmp_path / "feedback.zip"
+    feedback_file.write_bytes(b"test")
 
-        config = UploadConfig(check_duplicates=False)
-        batch_result = uploader.upload_feedback_and_grade(tmp_path, "85.5", config)
+    config = UploadConfig(check_duplicates=False)
+    batch_result = uploader.upload_feedback_and_grade(feedback_file, "85.5", config)
 
-        assert isinstance(batch_result, UploadBatchResult)
-        assert batch_result.feedback is not None
-        assert batch_result.grade is not None
-        assert batch_result.feedback.comment_posted is True
-        assert batch_result.grade.grade_posted is True
+    assert isinstance(batch_result, UploadBatchResult)
+    assert batch_result.feedback is not None
+    assert batch_result.grade is not None
+    assert batch_result.feedback.comment_posted is True
+    assert batch_result.grade.grade_posted is True
 
 
 @pytest.mark.local
-def test_upload_feedback_and_grade_reuses_upload_methods() -> None:
+def test_upload_feedback_and_grade_reuses_upload_methods(tmp_path: Path) -> None:
     """Test upload_feedback_and_grade delegates to both upload helpers."""
     mock_submission = Mock()
     feedback_result = UploadResult(
@@ -426,28 +415,26 @@ def test_upload_feedback_and_grade_reuses_upload_methods() -> None:
     uploader = CanvasUploader(mock_submission)
     config = UploadConfig()
 
-    with tempfile.NamedTemporaryFile(suffix=".zip") as tmp:
-        tmp_path = Path(tmp.name)
-        tmp.write(b"feedback")
-        tmp.flush()
+    feedback_file = tmp_path / "feedback.zip"
+    feedback_file.write_bytes(b"feedback")
 
-        with (
-            patch.object(
-                uploader,
-                "upload_feedback",
-                return_value=feedback_result,
-            ) as mock_feedback,
-            patch.object(uploader, "upload_grade", return_value=grade_result) as mock_grade,
-        ):
-            batch_result = uploader.upload_feedback_and_grade(
-                tmp_path,
-                "85.5",
-                config,
-            )
+    with (
+        patch.object(
+            uploader,
+            "upload_feedback",
+            return_value=feedback_result,
+        ) as mock_feedback,
+        patch.object(uploader, "upload_grade", return_value=grade_result) as mock_grade,
+    ):
+        batch_result = uploader.upload_feedback_and_grade(
+            feedback_file,
+            "85.5",
+            config,
+        )
 
     assert batch_result.feedback is feedback_result
     assert batch_result.grade is grade_result
-    mock_feedback.assert_called_once_with(tmp_path, config)
+    mock_feedback.assert_called_once_with(feedback_file, config)
     mock_grade.assert_called_once_with("85.5", config)
 
 
@@ -564,19 +551,17 @@ def test_check_attachment_duplicate_requests_exception_returns_upload_result() -
 
 
 @pytest.mark.local
-def test_upload_feedback_exception() -> None:
+def test_upload_feedback_exception(tmp_path: Path) -> None:
     """Test feedback upload when upload_comment raises exception."""
     mock_submission = Mock()
     mock_submission.upload_comment = Mock(side_effect=RuntimeError("Upload failed"))
     uploader = CanvasUploader(mock_submission)
     config = UploadConfig(upload_comments=True, check_duplicates=False)
 
-    with tempfile.NamedTemporaryFile(suffix=".zip") as tmp:
-        tmp_path = Path(tmp.name)
-        tmp.write(b"test")
-        tmp.flush()
+    feedback_file = tmp_path / "feedback.zip"
+    feedback_file.write_bytes(b"test")
 
-        result = uploader._upload_feedback_without_duplicate_check(tmp_path, config)
+    result = uploader._upload_feedback_without_duplicate_check(feedback_file, config)
 
     assert result.success is False
     assert "Failed to upload feedback" in result.message
