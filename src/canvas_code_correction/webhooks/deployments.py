@@ -5,12 +5,14 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass
+from http import HTTPStatus
 from inspect import isawaitable
 from typing import TYPE_CHECKING, Protocol, cast
 
 from prefect.client.orchestration import get_client
 from prefect.deployments.flow_runs import run_deployment
-from prefect.exceptions import ObjectNotFound, PrefectException
+from prefect.deployments.runner import EntrypointType
+from prefect.exceptions import ObjectNotFound, PrefectException, PrefectHTTPStatusError
 
 from canvas_code_correction.webhooks import flows as webhook_flows
 
@@ -152,6 +154,7 @@ async def ensure_deployment(
             tags=["canvas-webhook", f"course:{course_block}"],
             print_next_steps=False,
             ignore_warnings=True,
+            entrypoint_type=EntrypointType.MODULE_PATH,
         )
 
         deployment_id = (
@@ -208,7 +211,7 @@ async def trigger_deployment(
             error_type=ensure_result.error_type,
         )
 
-    try:
+    async def create_flow_run() -> FlowRun:
         run_target = resolve_deployment_target(settings, course_block)
         flow_run_result = run_deployment(
             name=f"{WEBHOOK_FLOW_NAME}/{run_target.name}",
@@ -225,9 +228,19 @@ async def trigger_deployment(
                 "dry_run": _webhook_dry_run(),
             },
             timeout=0,  # No timeout
+            work_queue_name=f"assignment-{assignment_id}",
         )
         flow_run = await flow_run_result if isawaitable(flow_run_result) else flow_run_result
-        flow_run = cast("FlowRun", flow_run)
+        return cast("FlowRun", flow_run)
+
+    try:
+        try:
+            flow_run = await create_flow_run()
+        except PrefectHTTPStatusError as exc:
+            if exc.response.status_code != HTTPStatus.CONFLICT:
+                raise
+            # A parallel webhook created the assignment's queue first, so it exists now.
+            flow_run = await create_flow_run()
 
         flow_run_id = str(flow_run.id)
         logger.info(
