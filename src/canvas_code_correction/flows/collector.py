@@ -2,6 +2,7 @@
 
 import json
 import logging
+import math
 import os
 import re
 import stat
@@ -150,7 +151,10 @@ class ResultCollector:
         )
 
     def _parse_line_numbers(self, line: str) -> list[float]:
-        numbers = re.findall(r"[-+]?(?:\d+(?:\.\d*)?|\.\d+)", line)
+        decimal = r"(?:\d+(?:\.\d*)?|\.\d+)"
+        exponent = r"(?:e[+-]?\d+)?"
+        nonfinite = r"\b(?:nan|inf|infinity)\b"
+        numbers = re.findall(rf"[-+]?(?:{decimal}{exponent}|{nonfinite})", line, re.IGNORECASE)
         result = []
         for num in numbers:
             parsed_num = self._parse_float(num)
@@ -172,9 +176,9 @@ class ResultCollector:
         return nums[0] if nums else None
 
     def _sum_numbers_from_line(self, line: str) -> float:
-        cleaned_line = line.strip()
-        if not cleaned_line:
+        if not line.strip():
             return 0.0
+        cleaned_line = line.rpartition(":")[2].strip()
 
         parsed = self._parse_float(cleaned_line)
         if parsed is not None:
@@ -186,7 +190,7 @@ class ResultCollector:
 
         numbers = self._parse_line_numbers(cleaned_line)
         if not numbers:
-            msg = f"No numeric points found in line: {cleaned_line}"
+            msg = f"No numeric points found in line: {line}"
             raise ValueError(msg)
         return sum(numbers)
 
@@ -199,6 +203,9 @@ class ResultCollector:
         total = 0.0
         for line in content.splitlines():
             total += self._sum_numbers_from_line(line)
+            if not math.isfinite(total):
+                msg = f"Points total must be finite after line: {line}"
+                raise ValueError(msg)
         return total
 
     def create_feedback_zip(

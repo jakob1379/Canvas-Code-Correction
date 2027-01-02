@@ -138,6 +138,10 @@ def test_collect_alternative_points_file(tmp_path: Path) -> None:
         (" 10.5  \n  ", 10.5),
         ("10\n20\n30", 60.0),
         ("Score: 10.5 points", 10.5),
+        ("Score: 1.5e1 points", 15.0),
+        ("Task 1: 5", 5.0),
+        ("Question 2: 5/10", 5.0),
+        ("Q1: 3\nQ2: 4", 7.0),
         ("Total: 25.5/30", 25.5),
         ("1.5 2.5 3.5", 7.5),
     ],
@@ -157,6 +161,31 @@ def test_collect_parses_supported_points_formats(
     result = collector.collect()
 
     assert result.grading_result.points == pytest.approx(expected, abs=0.01)
+
+
+@pytest.mark.local
+@pytest.mark.parametrize(
+    "content",
+    [
+        "nan",
+        "inf",
+        "-inf",
+        "Task 1: NaN",
+        "Score: nan/10",
+        "1 nan 2",
+        "Score: 1e400 points",
+        "1e400",
+        "1e308\n1e308",
+    ],
+)
+def test_collect_rejects_nonfinite_points(tmp_path: Path, content: str) -> None:
+    output_dir = tmp_path / "output"
+    output_dir.mkdir()
+    (output_dir / "points.txt").write_text(content)
+    collector = ResultCollector(tmp_path)
+
+    with pytest.raises(ValueError, match="finite"):
+        collector.collect()
 
 
 @pytest.mark.local
