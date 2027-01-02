@@ -7,14 +7,14 @@ from typing import Final, Literal, cast
 
 from pydantic import BaseModel, HttpUrl
 
-# Live Events may carry global IDs: shard_id * 10**13 + local ID.
-CANVAS_SHARD_ID_FACTOR: Final = 10**13
-
 type SubmissionEventName = Literal["submission_created", "submission_updated"]
 
 SUPPORTED_SUBMISSION_EVENTS: Final[frozenset[SubmissionEventName]] = frozenset(
     {"submission_created", "submission_updated"},
 )
+
+# Live Events may carry global IDs: shard_id * 10**13 + local ID.
+CANVAS_SHARD_ID_FACTOR: Final = 10**13
 
 
 class UnsupportedSubmissionEventError(ValueError):

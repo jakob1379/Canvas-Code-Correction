@@ -168,7 +168,6 @@ def test_handle_canvas_webhook_matches_event_ids_to_course_id_form(
         lambda: mock_runner,
     )
     payload = create_canvas_webhook_payload(
-        event_name="submission_updated",
         assignment_id="21070000000000396",
         submission_id="21070000000011176",
     )
