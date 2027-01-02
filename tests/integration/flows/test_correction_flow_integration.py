@@ -88,6 +88,7 @@ class FakeBucket:
         assets_dir = Path(local_path)
         assets_dir.mkdir(parents=True, exist_ok=True)
         (assets_dir / "grader-asset.txt").write_text("asset")
+        (assets_dir / "main.sh").touch()
 
 
 def _make_settings(tmp_path: Path) -> Settings:

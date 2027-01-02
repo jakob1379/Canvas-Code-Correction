@@ -113,6 +113,7 @@ class _FakeBucket:
     def download_folder(self, local_path: str, **_: str) -> None:
         Path(local_path).mkdir(parents=True, exist_ok=True)
         (Path(local_path) / "grader-asset.txt").write_text("asset")
+        (Path(local_path) / "main.sh").touch()
 
 
 def _build_offline_flow_settings(tmp_path: Path) -> Settings:

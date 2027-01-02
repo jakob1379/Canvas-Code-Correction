@@ -133,7 +133,16 @@ fields:
 Each `--work-package assignment_id:path` mapping uploads that package's
 `grader/` or `assets/` directory to `assignments/<assignment id>` in the course
 bucket, and records the prefix in `assignment_asset_prefixes`. Assignments
-without a mapping fall back to `asset_path_prefix`.
+without a mapping fall back to `asset_path_prefix`, the place for tests that
+several assignments share. Setup saves this prefix but uploads nothing there, so
+[upload shared tests yourself](../platform-setup/05-deploying-tests-to-ccc.md#step-2-put-assets-in-s3-compatible-storage)
+after setup.
+
+Before the grader starts, CCC checks that each file `grader_command` names in
+`/workspace/assets` was downloaded. If one is missing, the run fails with
+`No tests for assignment ...`. The check covers arguments that are a plain path,
+such as `/workspace/assets/main.sh`, and skips shell strings like
+`sh -c "/workspace/assets/main.sh --strict"`.
 
 ## Environment Variables
 

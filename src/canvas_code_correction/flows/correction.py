@@ -34,6 +34,8 @@ from canvas_code_correction.flows.workspace import (
     prepare_workspace,
 )
 
+_ASSET_PATH_PATTERN = re.compile(r"/workspace/assets/+([\w.-][\w./-]*)")
+
 
 @dataclass(frozen=True)
 class CorrectSubmissionPayload:
@@ -337,7 +339,29 @@ def prepare_workspace_task(
         assignment_id=payload.assignment_id,
         submission_id=payload.submission_id,
     )
-    return prepare_workspace(config, submission_files)
+    workspace = prepare_workspace(config, submission_files)
+    _require_grader_files(resources.settings.grader.command, workspace, config)
+    return workspace
+
+
+def _require_grader_files(
+    command: list[str],
+    workspace: WorkspacePaths,
+    config: WorkspaceConfig,
+) -> None:
+    """Fail when a file the grader command names was not downloaded.
+
+    Only arguments that are a plain path are checked. A shell string, a glob or a pytest
+    node ID can be valid without naming an existing file.
+    """
+    for argument in command:
+        match = _ASSET_PATH_PATTERN.fullmatch(argument)
+        if match and not (workspace.assets_dir / match[1]).exists():
+            msg = (
+                f"No tests for assignment {config.assignment_id}: {match[1]} is not in "
+                f"'{config.path_prefix}' of assets block {config.bucket_block}"
+            )
+            raise FileNotFoundError(msg)
 
 
 def _extract_attachment_id(attachment: SubmissionAttachment | dict[str, object]) -> int | None:

@@ -72,6 +72,11 @@ Generated values:
 - assets prefix: `graders/<course-id>-<slugified-course-code>/`
 - work pool: `course-work-pool-<course-id>-<slugified-course-code>`
 
+The assets prefix, **Shared Tests** in the setup summary, holds tests for every
+assignment without its own `--work-package`. Setup uploads nothing there: you
+[upload shared tests yourself](../platform-setup/05-deploying-tests-to-ccc.md#step-2-put-assets-in-s3-compatible-storage)
+after setup.
+
 ### Example
 
 ```bash

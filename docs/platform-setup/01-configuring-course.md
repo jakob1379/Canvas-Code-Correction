@@ -81,6 +81,12 @@ Generated values:
 - Assets prefix: `graders/<course-id>-<slugified-course-code>/`
 - Work pool: `course-work-pool-<course-id>-<slugified-course-code>`
 
+The setup summary shows the assets prefix as **Shared Tests**. CCC reads tests
+from there for every assignment without its own `--work-package`. Setup uploads
+nothing to it, so
+[upload shared tests yourself](05-deploying-tests-to-ccc.md#step-2-put-assets-in-s3-compatible-storage)
+after setup.
+
 ## What CCC Saves
 
 The resulting `ccc-course-<canvas-course-id>-<slugified-course-code>` block contains:
