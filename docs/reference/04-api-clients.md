@@ -54,13 +54,18 @@ uploading the same file twice.
 ### Post Grades and Comments
 
 `CanvasUploader` also provides an `upload_grade` method that posts a grade to a
-submission. The method checks whether the grade is already set and skips the
-update if the values match.
+submission. The method skips the update when Canvas already has the same grade for
+the student’s latest attempt.
 
 **Key behaviors**:
 
-- **Duplicate detection** – compares the new grade with the current
-  `submission.grade`.
+- **Duplicate detection** – compares a numeric grade with
+  `submission.entered_score`, the score before any late penalty, so `10.0`
+  matches a grade Canvas shows as `10` or as a percentage. Text grades such as
+  `complete` are compared with `submission.grade`.
+- **New attempts** – when the current grade belongs to an earlier attempt
+  (`grade_matches_current_submission` is false), the grade is posted again even if
+  it is the same, so Canvas shows the new attempt as graded.
 - **Configurable upload** – can disable grade posting or comment posting via
   `UploadConfig`.
 

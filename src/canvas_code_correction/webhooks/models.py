@@ -3,14 +3,14 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Final, Literal, cast
+from typing import Final, Literal
 
 from pydantic import BaseModel, HttpUrl
 
-type SubmissionEventName = Literal["submission_created", "submission_updated"]
+type SubmissionEventName = Literal["submission_created"]
 
 SUPPORTED_SUBMISSION_EVENTS: Final[frozenset[SubmissionEventName]] = frozenset(
-    {"submission_created", "submission_updated"},
+    {"submission_created"},
 )
 
 
@@ -70,15 +70,11 @@ class SubmissionCreatedEvent(BaseModel):
     workflow_state: str
 
 
-class SubmissionUpdatedEvent(SubmissionCreatedEvent):
-    """Submission updated event body from Canvas webhook."""
-
-
 class CanvasWebhookPayload(BaseModel):
     """Complete Canvas webhook payload."""
 
     metadata: CanvasWebhookMetadata
-    body: SubmissionCreatedEvent | SubmissionUpdatedEvent
+    body: SubmissionCreatedEvent
 
     def get_event_type(self) -> str:
         """Extract event type from metadata."""
@@ -90,15 +86,12 @@ class CanvasWebhookPayload(BaseModel):
         if event_type not in SUPPORTED_SUBMISSION_EVENTS:
             msg = f"Unsupported event type: {event_type}"
             raise UnsupportedSubmissionEventError(msg)
-        return cast("SubmissionEventName", event_type)
+        return event_type
 
-    def parse_submission_event(self) -> SubmissionCreatedEvent | SubmissionUpdatedEvent:
-        """Parse body into a specific submission event model."""
-        event_type = self.get_submission_event_type()
-        event_model: type[SubmissionCreatedEvent | SubmissionUpdatedEvent] = (
-            SubmissionCreatedEvent if event_type == "submission_created" else SubmissionUpdatedEvent
-        )
-        return event_model.model_validate(self.body.model_dump())
+    def parse_submission_event(self) -> SubmissionCreatedEvent:
+        """Return the body if the event is a supported submission event."""
+        self.get_submission_event_type()
+        return self.body
 
 
 class WebhookResponse(BaseModel):

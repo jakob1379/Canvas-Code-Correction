@@ -315,22 +315,44 @@ def test_upload_grade_dry_run() -> None:
     assert not mock_submission.edit.called
 
 
+@pytest.mark.parametrize(
+    ("posted", "grade", "entered_score", "is_latest_attempt", "is_duplicate"),
+    [
+        pytest.param("85.5", "85.5", 85.5, True, True, id="same-score"),
+        pytest.param("10.0", "10", 10.0, True, True, id="same-whole-number"),
+        pytest.param("9.7", "8.73", 8.73 + 0.97, True, True, id="same-score-minus-late-penalty"),
+        pytest.param("8.0", "80%", 8.0, True, True, id="same-score-shown-as-percentage"),
+        pytest.param("0.0", "0", 0.0, True, True, id="same-zero"),
+        pytest.param("10.0", "10.0", 10.0, False, False, id="same-score-earlier-attempt"),
+        pytest.param("8.0", "8", 9.0, True, False, id="late-penalty-hides-different-score"),
+        pytest.param("9.0", "10", 10.0, True, False, id="different-score"),
+        pytest.param("0.0", None, None, True, False, id="not-graded"),
+        pytest.param("complete", "complete", 10.0, True, True, id="same-text"),
+        pytest.param("incomplete", "complete", 10.0, True, False, id="different-text"),
+        pytest.param("complete", "complete", 10.0, False, False, id="same-text-earlier-attempt"),
+    ],
+)
 @pytest.mark.local
-def test_upload_grade_duplicate() -> None:
-    """Test upload_grade when grade is already the same."""
-    mock_submission = Mock()
-    mock_submission.grade = "85.5"
+def test_upload_grade_skips_only_a_grade_canvas_already_has(
+    posted: str,
+    grade: str | None,
+    entered_score: float | None,
+    is_latest_attempt: bool,
+    is_duplicate: bool,
+) -> None:
+    """A grade is posted unless Canvas already has it for the latest attempt."""
+    submission = Mock(
+        grade=grade,
+        entered_score=entered_score,
+        grade_matches_current_submission=is_latest_attempt,
+    )
 
-    uploader = CanvasUploader(mock_submission)
-    config = UploadConfig(check_duplicates=True)
-
-    result = uploader.upload_grade("85.5", config)
+    result = CanvasUploader(submission).upload_grade(posted)
 
     assert result.success is True
-    assert "already set" in result.message.lower()
-    assert result.duplicate is True
-    assert result.grade_posted is False
-    assert not mock_submission.edit.called
+    assert result.duplicate is is_duplicate
+    assert result.grade_posted is not is_duplicate
+    assert submission.edit.called is not is_duplicate
 
 
 @pytest.mark.local
@@ -338,6 +360,7 @@ def test_upload_grade_success() -> None:
     """Test successful grade upload."""
     mock_submission = Mock()
     mock_submission.grade = "75.0"
+    mock_submission.entered_score = 75.0
 
     uploader = CanvasUploader(mock_submission)
     config = UploadConfig(check_duplicates=True)
@@ -357,6 +380,7 @@ def test_upload_grade_grades_disabled() -> None:
     """Test upload_grade when grade upload is disabled."""
     mock_submission = Mock()
     mock_submission.grade = "75.0"
+    mock_submission.entered_score = 75.0
 
     uploader = CanvasUploader(mock_submission)
     config = UploadConfig(upload_grades=False)

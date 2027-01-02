@@ -429,7 +429,7 @@ def test_post_grade_follows_canvas_grading_type(
     points: float,
     posted_grade: str,
 ) -> None:
-    submission = Mock(id=20, grade=None)
+    submission = Mock(id=20, grade=None, entered_score=None)
     assignment = Mock(grading_type=grading_type, points_possible=points_possible)
 
     result = _post_points(assignment, submission, points)

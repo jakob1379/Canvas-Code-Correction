@@ -83,7 +83,7 @@ def test_webhook_submission_updated_event(
     client: TestClient,
     mock_settings: Settings,
 ) -> None:
-    """Test webhook handling with submission_updated event."""
+    """Canvas sends submission_updated when a grade is posted, so it must not start a run."""
     mock_resolve_settings.return_value = mock_settings
     mock_verify.return_value = WebhookVerificationResult(
         success=True,
@@ -92,11 +92,6 @@ def test_webhook_submission_updated_event(
         mode="test",
     )
     mock_runner = AsyncMock()
-    mock_runner.return_value = TriggerDeploymentResult(
-        deployment_name="test-course",
-        success=True,
-        flow_run_id="flow-run-456",
-    )
     webhook_server.app.dependency_overrides[webhook_server.get_webhook_runner] = lambda: mock_runner
 
     payload = create_canvas_webhook_payload(event_name="submission_updated")
@@ -110,14 +105,11 @@ def test_webhook_submission_updated_event(
     finally:
         webhook_server.app.dependency_overrides.pop(webhook_server.get_webhook_runner, None)
 
-    assert response.status_code == 202
+    assert response.status_code == 200
     data = response.json()
     assert data["success"] is True
-    assert data["flow_run_id"] == "flow-run-456"
-    assert data["course_block"] == "test-course"
-    assert data["assignment_id"] == 123
-    assert data["submission_id"] == 456
-    mock_runner.assert_awaited_once_with(mock_settings, "test-course", 123, 456)
+    assert data["message"] == "Ignored unsupported event: submission_updated"
+    mock_runner.assert_not_awaited()
 
 
 @pytest.mark.integration

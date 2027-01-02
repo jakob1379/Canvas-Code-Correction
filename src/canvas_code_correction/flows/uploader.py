@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import logging
+import math
 import tempfile
 from dataclasses import dataclass, field
 from datetime import datetime
@@ -332,6 +333,21 @@ class CanvasUploader:
             config,
         )
 
+    def _is_current_grade(self, grade: str | float) -> bool:
+        """Check whether Canvas already has the grade for the latest attempt.
+
+        Numbers are compared with the score before any late penalty, because Canvas
+        applies the penalty to the grade it is sent.
+        """
+        if not getattr(self.submission, "grade_matches_current_submission", True):
+            return False
+        try:
+            score = float(grade)
+        except ValueError:
+            return str(self.submission.grade) == str(grade)
+        entered_score = getattr(self.submission, "entered_score", None)
+        return entered_score is not None and math.isclose(entered_score, score)
+
     def upload_grade(
         self,
         grade: str | float,
@@ -352,7 +368,7 @@ class CanvasUploader:
         try:
             current_grade = self.submission.grade
 
-            if config.check_duplicates and str(current_grade) == str(grade):
+            if config.check_duplicates and self._is_current_grade(grade):
                 return UploadResult(
                     success=True,
                     message=f"Grade already set to {grade}, skipping",

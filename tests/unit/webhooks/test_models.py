@@ -9,7 +9,6 @@ from canvas_code_correction.webhooks.models import (
     CanvasWebhookMetadata,
     CanvasWebhookPayload,
     SubmissionCreatedEvent,
-    SubmissionUpdatedEvent,
     UnsupportedSubmissionEventError,
 )
 
@@ -46,23 +45,6 @@ def test_submission_created_event() -> None:
     assert event.missing is False
 
 
-def test_submission_updated_event_inherits() -> None:
-    """Test SubmissionUpdatedEvent inherits from SubmissionCreatedEvent."""
-    event = SubmissionUpdatedEvent.model_validate(
-        {
-            "assignment_id": "123",
-            "submission_id": "456",
-            "submission_type": "online_text_entry",
-            "submitted_at": datetime.now(UTC),
-            "updated_at": datetime.now(UTC),
-            "user_id": "789",
-            "workflow_state": "graded",
-        },
-    )
-    assert event.assignment_id == 123
-    assert isinstance(event, SubmissionCreatedEvent)
-
-
 def test_canvas_webhook_payload_parsing() -> None:
     """Test CanvasWebhookPayload parsing and event extraction."""
     payload = CanvasWebhookPayload.model_validate(
@@ -90,12 +72,13 @@ def test_canvas_webhook_payload_parsing() -> None:
     assert event.submission_id == 456
 
 
-def test_canvas_webhook_payload_invalid_event() -> None:
+@pytest.mark.parametrize("event_name", ["assignment_created", "submission_updated"])
+def test_canvas_webhook_payload_invalid_event(event_name: str) -> None:
     """Test CanvasWebhookPayload with unsupported event type."""
     payload = CanvasWebhookPayload.model_validate(
         {
             "metadata": {
-                "event_name": "assignment_created",
+                "event_name": event_name,
                 "event_time": datetime.now(UTC),
                 "producer": "canvas",
             },
@@ -110,7 +93,7 @@ def test_canvas_webhook_payload_invalid_event() -> None:
             },
         },
     )
-    assert payload.get_event_type() == "assignment_created"
+    assert payload.get_event_type() == event_name
     with pytest.raises(UnsupportedSubmissionEventError):
         payload.parse_submission_event()
 
