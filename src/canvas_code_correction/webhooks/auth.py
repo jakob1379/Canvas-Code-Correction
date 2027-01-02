@@ -25,12 +25,12 @@ if TYPE_CHECKING:
 
 from canvas_code_correction.config import WebhookAuthMode
 from canvas_code_correction.webhooks.models import (
+    CANVAS_SHARD_ID_FACTOR,
     CanvasWebhookPayload,
     UnsupportedSubmissionEventError,
 )
 
 _CANVAS_SIGNING_ALGORITHM = "RS256"
-_CANVAS_SHARD_ID_FACTOR = 10**13
 _MAX_EVENT_CLOCK_DIFFERENCE = timedelta(hours=1)
 
 
@@ -48,8 +48,7 @@ def _is_for_course(metadata: CanvasWebhookMetadata, course_id: int) -> bool:
     context_id = metadata.context_id
     if metadata.context_type != "Course" or context_id is None or not context_id.isdigit():
         return False
-    # Live Events may carry global IDs: shard_id * 10**13 + local course id.
-    return course_id in {int(context_id), int(context_id) % _CANVAS_SHARD_ID_FACTOR}
+    return course_id in {int(context_id), int(context_id) % CANVAS_SHARD_ID_FACTOR}
 
 
 def _is_fresh(event_time: datetime) -> bool:

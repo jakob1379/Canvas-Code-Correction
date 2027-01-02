@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from pydantic import SecretStr
 
 from canvas_code_correction.bootstrap import CourseBlockLoadError
 from canvas_code_correction.config import WebhookAuthMode
@@ -13,7 +14,7 @@ from canvas_code_correction.webhooks import server as webhook_server
 from canvas_code_correction.webhooks.auth import WebhookVerificationResult
 from canvas_code_correction.webhooks.deployments import TriggerDeploymentResult
 from canvas_code_correction.webhooks.models import CanvasWebhookPayload
-from tests.webhooks_shared import create_canvas_webhook_payload
+from tests.webhooks_shared import create_canvas_webhook_payload, create_hmac_headers
 
 if TYPE_CHECKING:
     from fastapi.testclient import TestClient
@@ -130,6 +131,63 @@ def test_handle_canvas_signed_jwt_body_before_json_parsing(
     mock_verify.assert_called_once()
     assert mock_verify.call_args.args[1] == b"compact.jwt.body"
     mock_runner.assert_awaited_once_with(mock_settings, "test-course", 123, 456)
+
+
+@pytest.mark.parametrize(
+    ("course_id", "assignment_id", "submission_id"),
+    [
+        pytest.param(1234, 396, 11176, id="local-course-id"),
+        pytest.param(
+            21070000000001234,
+            21070000000000396,
+            21070000000011176,
+            id="global-course-id",
+        ),
+    ],
+)
+@patch("canvas_code_correction.webhooks.server.load_settings_from_course_block")
+def test_handle_canvas_webhook_matches_event_ids_to_course_id_form(
+    mock_resolve_settings: AsyncMock,
+    client: TestClient,
+    mock_settings: Settings,
+    monkeypatch: pytest.MonkeyPatch,
+    course_id: int,
+    assignment_id: int,
+    submission_id: int,
+) -> None:
+    """Global event IDs become local unless the course itself uses a global ID."""
+    mock_settings.canvas.course_id = course_id
+    mock_settings.webhook.secret = SecretStr("shared-secret")
+    mock_resolve_settings.return_value = mock_settings
+    mock_runner = AsyncMock(
+        return_value=TriggerDeploymentResult(deployment_name="test-deployment", success=True),
+    )
+    monkeypatch.setitem(
+        webhook_server.app.dependency_overrides,
+        webhook_server.get_webhook_runner,
+        lambda: mock_runner,
+    )
+    payload = create_canvas_webhook_payload(
+        event_name="submission_updated",
+        assignment_id="21070000000000396",
+        submission_id="21070000000011176",
+    )
+
+    response = client.post(
+        "/webhooks/canvas/test-course",
+        json=payload,
+        headers=create_hmac_headers(payload, "shared-secret"),
+    )
+
+    assert response.status_code == 202
+    assert response.json()["assignment_id"] == assignment_id
+    assert response.json()["submission_id"] == submission_id
+    mock_runner.assert_awaited_once_with(
+        mock_settings,
+        "test-course",
+        assignment_id,
+        submission_id,
+    )
 
 
 @patch("canvas_code_correction.webhooks.server.load_settings_from_course_block")
