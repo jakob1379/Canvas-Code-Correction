@@ -130,7 +130,8 @@ In the Canvas account that owns the development course:
 
 1. Open **Data Services** and create a **Live Events** HTTPS stream.
 2. Choose the Canvas event format.
-3. Select `submission_created` and `submission_updated`.
+3. Select `submission_created`. Canvas sends it for every new attempt, including
+   resubmissions.
 4. Enable **Sign Payload**.
 5. Use the callback assembled from `CCC_WEBHOOK_PUBLIC_URL` and
    `CCC_COURSE_SLUG`, which has this form:
@@ -138,6 +139,11 @@ In the Canvas account that owns the development course:
    ```text
    https://<public-host>/webhooks/canvas/ccc-course-<slug>
    ```
+
+Leave `submission_updated` off. Canvas sends it when a grade changes, also when
+CCC posts one, so grading on it would start a new run after every run and
+overwrite grades a teacher changed. CCC answers it with `200 OK` and ignores it,
+so a stream that already sends it keeps working.
 
 Canvas sends a compact signed JWT as the request body. CCC verifies that body
 against Canvas's rotating JWK set before it reads the event claims. It then

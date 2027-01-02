@@ -36,7 +36,7 @@ by default.
 - **ResultCollector** – Extracts `points.txt`, `comments.txt`, artefacts, and
   metadata produced by the grader and prepares zipped feedback for upload.
 - **CanvasUploader** – Posts comments and grades back to Canvas while skipping
-  duplicate attachments.
+  attachments and grades that Canvas already has for the latest attempt.
 - **Submission Workspace** – `prepare_workspace` creates a transient run
   directory, stages submission attachments, and downloads grader assets before
   execution begins.
@@ -61,9 +61,9 @@ Canvas client migration:
   validates results, and collects grading artefacts. Supports various
   points‑file formats and robust error handling.
 - **CanvasUploader** (`canvas_code_correction.uploader`) – Idempotent Canvas
-  feedback and grade uploads with MD5 duplicate detection. Handles both comment
-  attachments and grade posting with configurable duplicate checking and dry‑run
-  modes.
+  feedback and grade uploads. Detects duplicate attachments by MD5 and duplicate
+  grades by the score before any late penalty, with configurable duplicate
+  checking and dry‑run modes.
 
 These services are now integrated into the Prefect flow via the
 `execute_grader`, `collect_results`, `upload_feedback`, and `post_grade` tasks,
@@ -101,8 +101,9 @@ sequenceDiagram
 
 **Step‑by‑step explanation**
 
-1. **Webhook trigger** – Canvas sends a `submission_created` or
-   `submission_updated` payload to the FastAPI webhook server.
+1. **Webhook trigger** – Canvas sends a `submission_created` payload to the
+   FastAPI webhook server for each new attempt. The server ignores other events,
+   such as the `submission_updated` that Canvas sends when a grade is posted.
 2. **Validation** – The server rate limits the request, verifies the signed JWT
    body against Canvas's rotating JWK set, and then validates its event claims.
 3. **Deployment launch** – The webhook handler ensures the course deployment
