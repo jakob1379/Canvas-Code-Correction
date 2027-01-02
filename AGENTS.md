@@ -107,7 +107,8 @@ grades back to Canvas.
   credentials.
 - E2E tests live in `tests/e2e/` and require Docker plus Canvas credentials.
 - Local default `pytest` excludes `integration` and `e2e` via `pyproject.toml`.
-- CI only runs integration/e2e when Canvas secrets are available.
+- CI runs `tests/integration/runner` on every push/PR; it needs only Docker. The
+  other integration tests and e2e run only when Canvas secrets are available.
 
 ## Security & Compliance
 - Never commit `.env`, `.env.dev`, tokens, or webhook secrets.

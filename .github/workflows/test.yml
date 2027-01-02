@@ -90,6 +90,10 @@ jobs:
           path: |
             htmlcov/
           retention-days: 7
+      - name: Run grader sandbox probes (requires Docker)
+        run: |
+          docker version
+          uv run --locked --no-build pytest tests/integration/runner -v --strict-markers -m integration --no-cov
       - name: Run integration tests (requires Canvas credentials)
         if: env.CANVAS_API_TOKEN != ''
         run: |
