@@ -194,11 +194,11 @@ graph TD
 3. **Prepare workspace** – `prepare_workspace` creates isolated directories,
    copies the downloaded submission, and materializes grader assets from the
    configured S3-compatible bucket.
-4. **Execute** – `GraderExecutor` bind-mounts the submission and assets into a
-   Docker container with resource limits, network isolation, and a read-only
-   root filesystem.
+4. **Execute** – `GraderExecutor` bind-mounts the submission, the assets and an
+   empty output directory into a Docker container with resource limits, network
+   isolation, and a read-only root filesystem.
 5. **Collect** – `ResultCollector` parses `points.txt`, `comments.txt`, and
-   artefacts, then builds the feedback zip for upload.
+   artefacts from the output directory, then builds the feedback zip for upload.
 6. **Upload** – `CanvasUploader` posts feedback and grades back to Canvas
    idempotently using duplicate checks. Failures surface through Prefect.
 

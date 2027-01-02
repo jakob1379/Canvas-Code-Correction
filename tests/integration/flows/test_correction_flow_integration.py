@@ -121,12 +121,13 @@ def test_correct_submission_flow_runs_offline_contract(tmp_path: Path) -> None:
         config,
         submission_dir,
         assets_dir,
+        output_dir,
     ) -> SimpleNamespace:
-        del config, assets_dir
-        (submission_dir / "points.txt").write_text("88.5\n")
-        (submission_dir / "feedback.txt").write_text("Looks good\n")
-        (submission_dir / "errors.log").write_text("warning\n")
-        with zipfile.ZipFile(submission_dir / "artifacts.zip", "w") as archive:
+        del config, submission_dir, assets_dir
+        (output_dir / "points.txt").write_text("88.5\n")
+        (output_dir / "feedback.txt").write_text("Looks good\n")
+        (output_dir / "errors.log").write_text("warning\n")
+        with zipfile.ZipFile(output_dir / "artifacts.zip", "w") as archive:
             archive.writestr("report.txt", "ok")
         return SimpleNamespace(
             exit_code=0,

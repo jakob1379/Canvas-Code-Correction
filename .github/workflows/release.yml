@@ -10,6 +10,8 @@ on:
 env:
   REGISTRY: index.docker.io
   ORG: canvas-code-correction
+permissions:
+  contents: read
 jobs:
   build-and-push:
     runs-on: ubuntu-latest

@@ -2,7 +2,9 @@
 
 import json
 import logging
+import os
 import re
+import stat
 import zipfile
 from dataclasses import dataclass
 from pathlib import Path
@@ -21,7 +23,7 @@ class CollectionMetadata(BaseModel):
     """Metadata describing collected grader artifacts."""
 
     points_file: str = ""
-    submission_dir: str = ""
+    output_dir: str = ""
 
 
 class GradingResult(BaseModel):
@@ -45,6 +47,19 @@ class CollectionResult:
     workspace_root: Path
 
 
+def _open_without_following(path: str, flags: int) -> int:
+    return os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK)
+
+
+def _read_regular_file(path: Path) -> bytes:
+    """Read a file the grader container wrote, refusing links, FIFOs and devices."""
+    with open(path, "rb", opener=_open_without_following) as file:
+        if not stat.S_ISREG(os.fstat(file.fileno()).st_mode):
+            msg = f"Grader output is not a regular file: {path}"
+            raise OSError(msg)
+        return file.read()
+
+
 class ResultCollector:
     """Collects grader outputs and prepares them for upload."""
 
@@ -54,48 +69,43 @@ class ResultCollector:
         """Initialize collector with workspace root directory."""
         self.workspace_root = workspace_root
 
-    def _find_points_file(self, submission_dir: Path) -> Path:
-        points_files = list(submission_dir.glob("*_points.txt"))
+    def _find_points_file(self, output_dir: Path) -> Path:
+        points_files = [*output_dir.glob("points.txt"), *output_dir.glob("*_points.txt")]
         if not points_files:
-            points_files = list(submission_dir.glob("points.txt"))
-        if not points_files:
-            msg = f"No points file found in {submission_dir}"
+            msg = f"No points file found in {output_dir}; graders must write $CCC_POINTS_FILE"
             raise FileNotFoundError(msg)
         return points_files[0]
 
     def _find_comments_file(
         self,
-        submission_dir: Path,
+        output_dir: Path,
         submission_dir_name: str | None,
     ) -> tuple[Path | None, str | None]:
         comments_file = None
         comments = None
         if submission_dir_name:
-            comments_file_candidate = submission_dir / f"{submission_dir_name}.txt"
+            comments_file_candidate = output_dir / f"{submission_dir_name}.txt"
             if comments_file_candidate.exists():
                 comments_file = comments_file_candidate
         else:
             txt_files = [
                 f
-                for f in submission_dir.glob("*.txt")
+                for f in (*output_dir.glob("comments.txt"), *output_dir.glob("*.txt"))
                 if not f.name.endswith("_points.txt")
                 and f.name not in (ERRORS_LOG_FILENAME, "points.txt")
             ]
             if txt_files:
                 comments_file = txt_files[0]
         if comments_file and comments_file.exists():
-            comments = comments_file.read_text(
-                encoding="utf-8",
-                errors="replace",
-            )
+            comments = _read_regular_file(comments_file).decode("utf-8", errors="replace")
         return comments_file, comments
 
-    def _find_artifacts_zip(self, submission_dir: Path) -> Path | None:
-        zip_files = list(submission_dir.glob("*.zip"))
+    def _find_artifacts_zip(self, output_dir: Path) -> Path | None:
+        zip_files = list(output_dir.glob("*.zip"))
         return zip_files[0] if zip_files else None
 
-    def _find_errors_log(self, submission_dir: Path) -> Path | None:
-        errors_log = submission_dir / ERRORS_LOG_FILENAME
+    def _find_errors_log(self, output_dir: Path) -> Path | None:
+        errors_log = output_dir / ERRORS_LOG_FILENAME
         return errors_log if errors_log.exists() else None
 
     def collect(
@@ -103,35 +113,33 @@ class ResultCollector:
         submission_dir_name: str | None = None,
     ) -> CollectionResult:
         """Collect all grader outputs from the workspace."""
-        submission_dir = self.workspace_root / "submission"
-        if not submission_dir.exists():
-            msg = f"Submission directory not found: {submission_dir}"
+        output_dir = self.workspace_root / "output"
+        if not output_dir.exists():
+            msg = f"Output directory not found: {output_dir}"
             raise FileNotFoundError(
                 msg,
             )
 
-        discovered_files = list(submission_dir.glob("*"))
-        points_file = self._find_points_file(submission_dir)
-        points = self._parse_points_file(points_file)
+        discovered_files = list(output_dir.glob("*"))
+        points_file = self._find_points_file(output_dir)
+        points_file_content = _read_regular_file(points_file).decode("utf-8", errors="replace")
+        points = self._parse_points(points_file_content)
         comments_file, comments = self._find_comments_file(
-            submission_dir,
+            output_dir,
             submission_dir_name,
         )
-        artifacts_zip = self._find_artifacts_zip(submission_dir)
-        errors_log = self._find_errors_log(submission_dir)
+        artifacts_zip = self._find_artifacts_zip(output_dir)
+        errors_log = self._find_errors_log(output_dir)
         grading_result = GradingResult(
             points=points,
-            points_file_content=points_file.read_text(
-                encoding="utf-8",
-                errors="replace",
-            ),
+            points_file_content=points_file_content,
             comments=comments,
             comments_file_path=comments_file,
             artifacts_zip_path=artifacts_zip,
             errors_log_path=errors_log,
             metadata=CollectionMetadata(
                 points_file=str(points_file.relative_to(self.workspace_root)),
-                submission_dir=str(submission_dir.relative_to(self.workspace_root)),
+                output_dir=str(output_dir.relative_to(self.workspace_root)),
             ),
         )
 
@@ -182,12 +190,9 @@ class ResultCollector:
             raise ValueError(msg)
         return sum(numbers)
 
-    def _parse_points_file(self, points_file: Path) -> float:
-        """Parse points file, summing all numbers if multiple lines."""
-        content = points_file.read_text(
-            encoding="utf-8",
-            errors="replace",
-        ).strip()
+    def _parse_points(self, points_file_content: str) -> float:
+        """Parse points file content, summing all numbers if multiple lines."""
+        content = points_file_content.strip()
         if not content:
             return 0.0
 
@@ -219,7 +224,7 @@ class ResultCollector:
             files["comments.txt"] = result.comments
 
         if include_errors_log and result.errors_log_path and result.errors_log_path.exists():
-            files[ERRORS_LOG_FILENAME] = result.errors_log_path.read_bytes()
+            files[ERRORS_LOG_FILENAME] = _read_regular_file(result.errors_log_path)
 
         metadata = {"points": result.points, "files_included": []}
         files["metadata.json"] = json.dumps(metadata, indent=2)

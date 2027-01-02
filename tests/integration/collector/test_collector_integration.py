@@ -12,20 +12,20 @@ def test_collector_with_real_files() -> None:
     """Test result collection with real files in a temporary directory."""
     with tempfile.TemporaryDirectory() as tmpdir:
         workspace_root = Path(tmpdir)
-        submission_dir = workspace_root / "submission"
-        submission_dir.mkdir()
+        output_dir = workspace_root / "output"
+        output_dir.mkdir()
 
         submission_dir_name = "submission_123"
         # Create points file with naming pattern
-        points_file = submission_dir / f"{submission_dir_name}_points.txt"
+        points_file = output_dir / f"{submission_dir_name}_points.txt"
         points_file.write_text("Total: 25/30\n")
 
         # Create comments file with naming pattern
-        comments_file = submission_dir / f"{submission_dir_name}.txt"
+        comments_file = output_dir / f"{submission_dir_name}.txt"
         comments_file.write_text("Good work!\n")
 
         # Create artifacts zip
-        artifacts_zip = submission_dir / "artifacts.zip"
+        artifacts_zip = output_dir / "artifacts.zip"
         with zipfile.ZipFile(artifacts_zip, "w") as zf:
             zf.writestr("output.log", "Some logs")
 
@@ -36,7 +36,7 @@ def test_collector_with_real_files() -> None:
         assert result.grading_result.comments == "Good work!\n"
         assert result.grading_result.points_file_content == "Total: 25/30\n"
         assert result.grading_result.artifacts_zip_path == artifacts_zip
-        # discovered_files includes all files in submission directory
+        # discovered_files includes all files in output directory
         assert set(result.discovered_files) == {points_file, comments_file, artifacts_zip}
 
 
@@ -45,11 +45,11 @@ def test_collector_with_fraction_points() -> None:
     """Test parsing fractional points (e.g., 25.5/30)."""
     with tempfile.TemporaryDirectory() as tmpdir:
         workspace_root = Path(tmpdir)
-        submission_dir = workspace_root / "submission"
-        submission_dir.mkdir()
+        output_dir = workspace_root / "output"
+        output_dir.mkdir()
 
         submission_dir_name = "submission_456"
-        points_file = submission_dir / f"{submission_dir_name}_points.txt"
+        points_file = output_dir / f"{submission_dir_name}_points.txt"
         points_file.write_text("Total: 25.5/30\n")
 
         collector = ResultCollector(workspace_root)
@@ -63,12 +63,12 @@ def test_collector_without_points_file() -> None:
     """Test collection when points file is missing."""
     with tempfile.TemporaryDirectory() as tmpdir:
         workspace_root = Path(tmpdir)
-        submission_dir = workspace_root / "submission"
-        submission_dir.mkdir()
+        output_dir = workspace_root / "output"
+        output_dir.mkdir()
 
         submission_dir_name = "submission_nopoints"
         # Only comments file, no points file
-        comments_file = submission_dir / f"{submission_dir_name}.txt"
+        comments_file = output_dir / f"{submission_dir_name}.txt"
         comments_file.write_text("No points provided")
 
         collector = ResultCollector(workspace_root)
@@ -81,17 +81,17 @@ def test_create_feedback_zip_real() -> None:
     """Test creation of feedback zip with real files."""
     with tempfile.TemporaryDirectory() as tmpdir:
         workspace_root = Path(tmpdir)
-        submission_dir = workspace_root / "submission"
-        submission_dir.mkdir()
+        output_dir = workspace_root / "output"
+        output_dir.mkdir()
 
         submission_dir_name = "submission_zip"
-        points_file = submission_dir / f"{submission_dir_name}_points.txt"
+        points_file = output_dir / f"{submission_dir_name}_points.txt"
         points_file.write_text("Total: 10/10\n")
 
-        comments_file = submission_dir / f"{submission_dir_name}.txt"
+        comments_file = output_dir / f"{submission_dir_name}.txt"
         comments_file.write_text("Perfect!")
 
-        errors_log = submission_dir / "errors.log"
+        errors_log = output_dir / "errors.log"
         errors_log.write_text("Some errors")
 
         collector = ResultCollector(workspace_root)
@@ -116,15 +116,15 @@ def test_validate_result_with_issues() -> None:
     """Test validation of grading results with potential issues."""
     with tempfile.TemporaryDirectory() as tmpdir:
         workspace_root = Path(tmpdir)
-        submission_dir = workspace_root / "submission"
-        submission_dir.mkdir()
+        output_dir = workspace_root / "output"
+        output_dir.mkdir()
 
         submission_dir_name = "submission_validate"
-        points_file = submission_dir / f"{submission_dir_name}_points.txt"
+        points_file = output_dir / f"{submission_dir_name}_points.txt"
         points_file.write_text("Total: 5/10\n")
 
         # Create a referenced artifacts zip but then delete it to simulate missing file
-        artifacts_zip = submission_dir / "artifacts.zip"
+        artifacts_zip = output_dir / "artifacts.zip"
         with zipfile.ZipFile(artifacts_zip, "w") as zf:
             zf.writestr("dummy", "")
         artifacts_zip.unlink()  # Now missing

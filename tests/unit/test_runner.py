@@ -123,9 +123,9 @@ def test_execute_with_mocks(mock_docker) -> None:
     assert call_kwargs["user"] == "1000:100"
     assert call_kwargs["environment"] == {
         "CCC_WORKSPACE_DIR": "/workspace",
-        "CCC_RESULTS_FILE": "/workspace/submission/results.json",
-        "CCC_POINTS_FILE": "/workspace/submission/points.txt",
-        "CCC_COMMENTS_FILE": "/workspace/submission/comments.txt",
+        "CCC_RESULTS_FILE": "/workspace/output/results.json",
+        "CCC_POINTS_FILE": "/workspace/output/points.txt",
+        "CCC_COMMENTS_FILE": "/workspace/output/comments.txt",
     }
 
     # Verify resource constraints
@@ -271,12 +271,13 @@ def test_execute_in_workspace(mock_mount, mock_docker, tmp_path: Path) -> None:
     # Patch the imported exceptions in the runner module
     with patch("canvas_code_correction.flows.runner.ImageNotFound", MockDockerException):
         with patch("canvas_code_correction.flows.runner.DockerException", MockDockerException):
-            result = executor.execute_in_workspace(config, submission_dir, assets_dir)
+            output_dir = assets_dir.with_name("output")
+            result = executor.execute_in_workspace(config, submission_dir, assets_dir, output_dir)
 
     # Verify execute was called (implicitly by execute_in_workspace)
     # Check that docker.types.Mount was called correctly
     mount_calls = mock_mount.call_args_list
-    assert len(mount_calls) == 2
+    assert len(mount_calls) == 3
 
     # Check submission mount (read/write) - called with keyword arguments
     first_call = mount_calls[0]
@@ -294,11 +295,18 @@ def test_execute_in_workspace(mock_mount, mock_docker, tmp_path: Path) -> None:
     assert second_kwargs["type"] == "bind"
     assert second_kwargs["read_only"] is True
 
+    # Check output mount (read/write)
+    third_kwargs = mount_calls[2][1]
+    assert third_kwargs["source"] == str(output_dir)
+    assert third_kwargs["target"] == "/workspace/output"
+    assert third_kwargs["type"] == "bind"
+    assert third_kwargs["read_only"] is False
+
     # Check that containers.run was called with correct mounts
     mock_client.containers.run.assert_called_once()
     call_kwargs = mock_client.containers.run.call_args.kwargs
     mounts = call_kwargs.get("mounts", [])
-    assert len(mounts) == 2
+    assert len(mounts) == 3
 
     assert result.exit_code == 0
 
