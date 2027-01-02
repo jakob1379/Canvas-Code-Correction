@@ -980,6 +980,70 @@ class TestSetupCourseInteractive:
         assert exc_info.value.exit_code == 1
 
     @pytest.mark.local
+    @pytest.mark.parametrize(
+        ("folders", "assets", "expected"),
+        [
+            (("grader", "assets"), {"source_directory": "assets"}, "assets"),
+            (("grader", "assets"), {"source_directory": "grader"}, "grader"),
+            (("grader", "assets"), {"entrypoint": "main.sh"}, "grader"),
+            (("grader", "assets"), None, "grader"),
+            (("assets",), {"entrypoint": "main.sh"}, "assets"),
+        ],
+    )
+    def test_build_work_package_plans_follows_declared_source_directory(
+        self,
+        tmp_path: Path,
+        folders: tuple[str, ...],
+        assets: dict[str, str] | None,
+        expected: str,
+    ) -> None:
+        """The manifest picks the folder, else `grader/` wins, and a rewrite keeps `assets`."""
+        for folder in folders:
+            (tmp_path / folder).mkdir()
+        manifest_path = tmp_path / "work-package.yaml"
+        metadata = {"assets": assets} if assets else {}
+        manifest_path.write_text(yaml.safe_dump({"schema_version": 1, **metadata}))
+
+        plans = cli_course._build_work_package_plans({59160606: tmp_path}, console=MagicMock())
+        cli_course._sync_work_package_manifests(plans, console=MagicMock())
+
+        assert [plan.asset_source_dir for plan in plans] == [tmp_path / expected]
+        assert yaml.safe_load(manifest_path.read_text()) == {
+            "schema_version": 1,
+            "assignment_ids": [59160606],
+            **metadata,
+        }
+
+    @pytest.mark.local
+    @pytest.mark.parametrize(
+        ("folders", "source_directory", "reason"),
+        [
+            (("assets",), "grader", "must contain `grader/`, which work-package.yaml asks for"),
+            (("grader", "assets", "tests"), "tests", "assets.source_directory"),
+        ],
+    )
+    def test_build_work_package_plans_rejects_unusable_source_directory(
+        self,
+        tmp_path: Path,
+        folders: tuple[str, ...],
+        source_directory: str,
+        reason: str,
+    ) -> None:
+        """A declared folder that is missing or not allowed never falls back to another one."""
+        for folder in folders:
+            (tmp_path / folder).mkdir()
+        (tmp_path / "work-package.yaml").write_text(
+            yaml.safe_dump({"schema_version": 1, "assets": {"source_directory": source_directory}}),
+        )
+        console = MagicMock()
+
+        with pytest.raises(typer.Exit) as exc_info:
+            cli_course._build_work_package_plans({59160606: tmp_path}, console=console)
+
+        assert exc_info.value.exit_code == 1
+        assert reason in console.print.call_args.args[0]
+
+    @pytest.mark.local
     def test_upload_work_package_prunes_only_after_a_successful_upload(
         self,
         tmp_path: Path,

@@ -310,14 +310,19 @@ docker:
   context: .
 assets:
   source_directory: grader
-  entrypoint: grader.py
+  entrypoint: main.sh
 authors:
   - name: Course Staff
 ```
 
-Today CCC setup/runtime only requires the on-disk package layout plus
-`assignment_ids`, but the full schema is useful for editor support and richer
-package metadata.
+`assets.source_directory` names the folder CCC uploads, `grader` or `assets`.
+Setup stops if that folder is missing. If you leave the field out, CCC uploads
+`grader/` if it exists, otherwise `assets/`.
+
+CCC does not read `assets.entrypoint` or anything under `docker`: it runs
+`main.sh` from the uploaded folder by default, and your platform operator chooses
+the image. The full schema is still useful for editor support and richer package
+metadata.
 
 For more advanced topics, see the
 [Authoring Grader Tests](../reference/06-authoring-grader-tests.md) reference.
