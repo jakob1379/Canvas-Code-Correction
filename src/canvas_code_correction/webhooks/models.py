@@ -13,6 +13,9 @@ SUPPORTED_SUBMISSION_EVENTS: Final[frozenset[SubmissionEventName]] = frozenset(
     {"submission_created", "submission_updated"},
 )
 
+# Live Events may carry global IDs: shard_id * 10**13 + local ID.
+CANVAS_SHARD_ID_FACTOR: Final = 10**13
+
 
 class UnsupportedSubmissionEventError(ValueError):
     """Raised when a webhook event is not a supported submission event."""

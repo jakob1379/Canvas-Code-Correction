@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING, Protocol
 from fastapi import status
 
 from canvas_code_correction.webhooks.models import (
+    CANVAS_SHARD_ID_FACTOR,
     SUPPORTED_SUBMISSION_EVENTS,
     CanvasWebhookPayload,
     WebhookResponse,
@@ -59,11 +60,19 @@ def _build_delivery_key(
 
 def _parse_submission_target(
     canvas_payload: CanvasWebhookPayload,
+    course_id: int,
 ) -> tuple[int, int, str]:
     event_type = canvas_payload.get_event_type()
     submission_event = canvas_payload.parse_submission_event()
 
-    return submission_event.assignment_id, submission_event.submission_id, event_type
+    assignment_id = submission_event.assignment_id
+    submission_id = submission_event.submission_id
+    # The Canvas API returns local IDs for a course configured with its local ID.
+    if course_id < CANVAS_SHARD_ID_FACTOR:
+        assignment_id %= CANVAS_SHARD_ID_FACTOR
+        submission_id %= CANVAS_SHARD_ID_FACTOR
+
+    return assignment_id, submission_id, event_type
 
 
 async def process_webhook_orchestration(
@@ -85,7 +94,10 @@ async def process_webhook_orchestration(
             ),
         )
 
-    assignment_id, submission_id, event_type = _parse_submission_target(canvas_payload)
+    assignment_id, submission_id, event_type = _parse_submission_target(
+        canvas_payload,
+        settings.canvas.course_id,
+    )
 
     delivery_key = _build_delivery_key(
         course_block,
