@@ -597,6 +597,30 @@ class TestSetupCourseNonInteractive:
 
     @pytest.mark.local
     @patch("canvas_code_correction.cli.Canvas")
+    def test_setup_course_shows_markup_in_manifest_error(
+        self,
+        mock_canvas_class: MagicMock,
+        cli_runner: CliRunner,
+        mock_canvas_course: MagicMock,
+        tmp_path: Path,
+    ) -> None:
+        """A manifest value that looks like Rich markup is shown as plain text."""
+        mock_canvas_class.return_value.get_course.return_value = mock_canvas_course
+        (tmp_path / "grader").mkdir()
+        (tmp_path / "work-package.yaml").write_text(
+            yaml.safe_dump({"assignment_ids": ["[/red]x"]}),
+        )
+
+        setup_args = ["course", "setup", "--no-interactive", "--token", "test-token"]
+        mapping_args = ["--course-id", "13122436", "--work-package", f"59160606:{tmp_path}"]
+        result = cli_runner.invoke(app, setup_args + mapping_args)
+
+        assert result.exit_code == 1
+        assert "Invalid work-package manifest" in result.output
+        assert "[/red]x" in result.output
+
+    @pytest.mark.local
+    @patch("canvas_code_correction.cli.Canvas")
     @patch("canvas_code_correction.cli.CourseConfigBlock")
     def test_setup_course_with_env_vars(
         self,

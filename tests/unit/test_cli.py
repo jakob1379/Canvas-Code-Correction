@@ -777,6 +777,21 @@ def test_deploy_create_block_not_found(
 
 @pytest.mark.local
 @patch("canvas_code_correction.cli.load_settings_from_course_block")
+def test_deploy_create_shows_markup_in_load_error(
+    mock_resolve_settings: MagicMock,
+    cli_runner: CliRunner,
+) -> None:
+    """An error text that looks like Rich markup is shown as plain text."""
+    mock_resolve_settings.side_effect = ValueError("No block named [/red]x")
+
+    result = cli_runner.invoke(app, ["system", "deploy", "create", "missing-course"])
+
+    assert result.exit_code == 1
+    assert "Error loading course block: No block named [/red]x" in result.output
+
+
+@pytest.mark.local
+@patch("canvas_code_correction.cli.load_settings_from_course_block")
 @patch("canvas_code_correction.cli.ensure_deployment", new_callable=AsyncMock)
 def test_deploy_create_ensure_deployment_raises_exception(
     mock_ensure_deployment: AsyncMock,

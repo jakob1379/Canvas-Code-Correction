@@ -295,14 +295,14 @@ def _print_canvas_validation_failure(
     console.print(f"  • The Canvas URL is incorrect (missing {CANVAS_URL_SCHEME})")
     console.print("  • The provided Canvas credential is invalid or expired")
     console.print("  • There's a proxy or firewall blocking HTTPS requests")
-    console.print(f"[dim]Attempted URL: {canvas_api_url}[/dim]")
+    console.print(f"[dim]Attempted URL: {escape(canvas_api_url)}[/dim]")
 
 
 def _fetch_canvas_courses(canvas: Canvas, *, console: Console) -> list[Course]:
     try:
         return list(canvas.get_courses())
     except (CanvasException, requests.RequestException) as exc:
-        console.print(f"[red]Error fetching courses: {exc}[/red]")
+        console.print(f"[red]Error fetching courses: {escape(str(exc))}[/red]")
         raise typer.Exit(1) from exc
 
 
@@ -329,7 +329,9 @@ def _prompt_course_selection(courses: list[Course], *, console: Console) -> list
     for idx, course in enumerate(courses, 1):
         name = course.name or "Unnamed"
         course_code = course.course_code or "N/A"
-        console.print(f"  [cyan]{idx}.[/cyan] [green]{name}[/green] [dim]({course_code})[/dim]")
+        console.print(
+            f"  [cyan]{idx}.[/cyan] [green]{escape(name)}[/green] [dim]({escape(course_code)})[/dim]"
+        )
 
     console.print()
     return courses
@@ -352,7 +354,7 @@ def _resolve_interactive_course_selection(
             continue
         course = courses[selection - 1]
         console.print(
-            f"[green]✓ Selected: {course.name or 'Unnamed'} (Canvas ID: {course.id})[/green]"
+            f"[green]✓ Selected: {escape(course.name or 'Unnamed')} (Canvas ID: {course.id})[/green]"
         )
         return course.id, course
 
@@ -381,7 +383,7 @@ def _parse_work_package_mapping(mapping: str, *, console: Console) -> tuple[int,
     root = raw_root.strip()
     if not separator or not root or not assignment_id_str.strip().isdigit():
         console.print(
-            f"[yellow]Skipping invalid work-package mapping: {mapping}. "
+            f"[yellow]Skipping invalid work-package mapping: {escape(mapping)}. "
             f"Use {WORK_PACKAGE_MAPPING_FORMAT}, for example {WORK_PACKAGE_MAPPING_EXAMPLE}[/yellow]"
         )
         return None
@@ -396,7 +398,7 @@ def _parse_work_package_mappings(mappings: list[str], *, console: Console) -> di
 def _resolve_work_package_root(root: Path, *, console: Console) -> Path:
     resolved = root.expanduser().resolve()
     if not resolved.is_dir():
-        console.print(f"[red]Work-package root is not a directory: {resolved}[/red]")
+        console.print(f"[red]Work-package root is not a directory: {escape(str(resolved))}[/red]")
         raise typer.Exit(1)
     return resolved
 
@@ -437,7 +439,9 @@ def _load_work_package_manifest(manifest_path: Path, *, console: Console) -> Wor
         raw_data = yaml.safe_load(manifest_path.read_text(encoding="utf-8"))
         return WorkPackageManifest.model_validate(raw_data or {})
     except (OSError, yaml.YAMLError, ValidationError) as exc:
-        console.print(f"[red]Invalid work-package manifest {manifest_path}: {exc}[/red]")
+        console.print(
+            f"[red]Invalid work-package manifest {escape(str(manifest_path))}: {escape(str(exc))}[/red]"
+        )
         raise typer.Exit(1) from exc
 
 
@@ -475,9 +479,13 @@ def _sync_work_package_manifests(plans: tuple[WorkPackagePlan, ...], *, console:
                 encoding="utf-8",
             )
         except OSError as exc:
-            console.print(f"[red]Failed to write {manifest_path}: {exc}[/red]")
+            console.print(
+                f"[red]Failed to write {escape(str(manifest_path))}: {escape(str(exc))}[/red]"
+            )
             raise typer.Exit(1) from exc
-        console.print(f"[green]✓ Recorded assignments {merged_ids} in {manifest_path}[/green]")
+        console.print(
+            f"[green]✓ Recorded assignments {merged_ids} in {escape(str(manifest_path))}[/green]"
+        )
 
 
 def _build_storage_config() -> RustfsStorageConfig:
@@ -496,10 +504,12 @@ def _save_course_assets_block(
     try:
         block.save(block_name, overwrite=True)
     except (RuntimeError, TypeError, ValueError) as exc:
-        console.print(f"[red]Failed to save assets block {block_name}: {exc}[/red]")
+        console.print(
+            f"[red]Failed to save assets block {escape(block_name)}: {escape(str(exc))}[/red]"
+        )
         raise typer.Exit(1) from exc
 
-    console.print(f"[green]✓ Saved assets block: {block_name}[/green]")
+    console.print(f"[green]✓ Saved assets block: {escape(block_name)}[/green]")
 
 
 def _upload_work_package(
@@ -519,7 +529,7 @@ def _upload_work_package(
 
     console.print(
         f"[green]✓ Uploaded {uploaded_count} asset(s) for assignment {plan.assignment_id} "
-        f"to s3://{bucket_name}/{plan.prefix}[/green]"
+        f"to s3://{escape(bucket_name)}/{plan.prefix}[/green]"
     )
     if pruned_count:
         console.print(f"[dim]  removed {pruned_count} stale object(s)[/dim]")
@@ -531,16 +541,18 @@ def _provision_course_assets(config: CourseSetupConfig, *, console: Console) -> 
 
     try:
         create_course_bucket(storage, bucket_name)
-        console.print(f"[green]✓ Using assets bucket: {bucket_name}[/green]")
+        console.print(f"[green]✓ Using assets bucket: {escape(bucket_name)}[/green]")
         _save_course_assets_block(config.assets_block, bucket_name, storage, console=console)
         for plan in config.work_package_plans:
             _upload_work_package(storage, bucket_name, plan, console=console)
         verify_course_runtime_access(storage, bucket_name)
     except RustfsProvisioningError as exc:
-        console.print(f"[red]{exc}[/red]")
+        console.print(f"[red]{escape(str(exc))}[/red]")
         raise typer.Exit(1) from exc
 
-    console.print(f"[green]✓ Verified RustFS credential access to s3://{bucket_name}[/green]")
+    console.print(
+        f"[green]✓ Verified RustFS credential access to s3://{escape(bucket_name)}[/green]"
+    )
 
 
 def _request_work_package_mappings(
@@ -551,14 +563,14 @@ def _request_work_package_mappings(
     try:
         assignments = list(course.get_assignments())
     except (CanvasException, requests.RequestException) as exc:
-        console.print(f"[yellow]Warning: Could not fetch assignments: {exc}[/yellow]")
+        console.print(f"[yellow]Warning: Could not fetch assignments: {escape(str(exc))}[/yellow]")
         return mappings
 
     if not assignments:
         console.print("[yellow]No assignments found in this course[/yellow]")
         return mappings
 
-    table = Table(title=f"Assignments in {course.name}")
+    table = Table(title=f"Assignments in {escape(str(course.name))}")
     table.add_column("ID", style="cyan", justify="right")
     table.add_column("Name", style="green")
     table.add_column("Published", style="blue")
@@ -566,7 +578,7 @@ def _request_work_package_mappings(
     for assignment in assignments:
         table.add_row(
             str(assignment.id),
-            assignment.name or "Unnamed",
+            escape(assignment.name or "Unnamed"),
             "✓" if getattr(assignment, "published", False) else "✗",
         )
 
@@ -606,9 +618,13 @@ def _request_work_package_mappings(
         try:
             course.get_assignment(assignment_id)
         except (CanvasException, requests.RequestException) as exc:
-            console.print(f"[yellow]Warning: Could not validate assignment: {exc}[/yellow]")
+            console.print(
+                f"[yellow]Warning: Could not validate assignment: {escape(str(exc))}[/yellow]"
+            )
         else:
-            console.print(f"[green]✓ Mapped assignment {assignment_id} → {root}[/green]")
+            console.print(
+                f"[green]✓ Mapped assignment {assignment_id} → {escape(str(root))}[/green]"
+            )
         mappings[assignment_id] = root
 
     return mappings
@@ -654,7 +670,7 @@ def _build_grader_env(env_var: list[str] | None, *, console: Console) -> dict[st
                 key, value = env_str.split("=", 1)
                 grader_env[key.strip()] = value.strip()
             else:
-                console.print(f"[yellow]Skipping invalid env var: {env_str}[/yellow]")
+                console.print(f"[yellow]Skipping invalid env var: {escape(env_str)}[/yellow]")
     return grader_env
 
 
@@ -670,21 +686,23 @@ def _resolve_course_run_download_dir(download_dir: Path | None, *, console: Cons
     if download_dir is not None:
         return download_dir
     resolved = Path(tempfile.mkdtemp(prefix="ccc-download-"))
-    console.print(f"[yellow]Using temporary download directory: {resolved}[/yellow]")
+    console.print(f"[yellow]Using temporary download directory: {escape(str(resolved))}[/yellow]")
     return resolved
 
 
 def _print_flow_result(result: FlowArtifacts, *, console: Console) -> None:
     console.print("[green]Correction flow completed successfully![/green]")
     console.print(
-        json.dumps(
-            {
-                "submission_metadata_keys": list(result.submission_metadata.keys()),
-                "downloaded_files_count": len(result.downloaded_files),
-                "workspace": str(result.workspace.root) if result.workspace else None,
-                "results_keys": list(result.results.keys()),
-            },
-            indent=2,
+        escape(
+            json.dumps(
+                {
+                    "submission_metadata_keys": list(result.submission_metadata.keys()),
+                    "downloaded_files_count": len(result.downloaded_files),
+                    "workspace": str(result.workspace.root) if result.workspace else None,
+                    "results_keys": list(result.results.keys()),
+                },
+                indent=2,
+            )
         ),
     )
 
@@ -816,13 +834,13 @@ def _print_course_setup_summary(config: CourseSetupConfig, *, console: Console) 
     summary_table = Table(show_header=False)
     summary_table.add_column("Setting", style="cyan")
     summary_table.add_column("Value", style="green")
-    summary_table.add_row("Block Name", config.block_name)
-    summary_table.add_row("Canvas API URL", config.canvas_api_url)
+    summary_table.add_row("Block Name", escape(config.block_name))
+    summary_table.add_row("Canvas API URL", escape(config.canvas_api_url))
     summary_table.add_row("Canvas Course ID", str(config.selected_course_id))
     summary_table.add_row("Assets Block", config.assets_block)
     summary_table.add_row("Assets Prefix", config.assets_prefix)
     summary_table.add_row("Work Pool", config.work_pool)
-    summary_table.add_row("Docker Image", config.docker_image)
+    summary_table.add_row("Docker Image", escape(config.docker_image))
     summary_table.add_row("Work Packages", str(len(config.work_package_plans)))
     summary_table.add_row("Webhook Auth", config.webhook_auth_mode.value)
     summary_table.add_row("Webhook Enabled", str(config.webhook_enabled))
@@ -836,7 +854,9 @@ def _print_course_setup_summary(config: CourseSetupConfig, *, console: Console) 
     upload_table.add_column("Source", style="green")
     upload_table.add_column("Asset Prefix", style="yellow")
     for plan in config.work_package_plans:
-        upload_table.add_row(str(plan.assignment_id), str(plan.asset_source_dir), plan.prefix)
+        upload_table.add_row(
+            str(plan.assignment_id), escape(str(plan.asset_source_dir)), plan.prefix
+        )
     console.print(upload_table)
 
 
@@ -880,10 +900,10 @@ def _ensure_course_block_absent(block_name: str, *, console: Console, CourseConf
         except ObjectNotFound:
             return
 
-    console.print(f"[red]Course configuration block already exists: {block_name}[/red]")
+    console.print(f"[red]Course configuration block already exists: {escape(block_name)}[/red]")
     console.print(
         f"[dim]Delete it first with: prefect block delete "
-        f"{CourseConfigBlock.get_block_type_slug()}/{block_name}[/dim]"
+        f"{CourseConfigBlock.get_block_type_slug()}/{escape(block_name)}[/dim]"
     )
     raise typer.Exit(1)
 
@@ -893,12 +913,14 @@ def _save_course_block(config: CourseSetupConfig, *, console: Console, CourseCon
         block = CourseConfigBlock(**_build_course_block_payload(config))
         block.save(config.block_name, overwrite=False)
     except (RuntimeError, TypeError, ValueError) as exc:
-        console.print(f"[red]Error saving course block: {exc}[/red]")
+        console.print(f"[red]Error saving course block: {escape(str(exc))}[/red]")
         raise typer.Exit(1) from exc
 
-    console.print(f"\n[green]✓ Course configuration saved as block: {config.block_name}[/green]")
     console.print(
-        f"[blue]You can now use: ccc course run <assignment_id> --course {config.block_name}[/blue]"
+        f"\n[green]✓ Course configuration saved as block: {escape(config.block_name)}[/green]"
+    )
+    console.print(
+        f"[blue]You can now use: ccc course run <assignment_id> --course {escape(config.block_name)}[/blue]"
     )
 
 
@@ -957,7 +979,7 @@ def _validate_webhook_options(options: CourseSetupOptions, *, console: Console) 
         TypeAdapter(HttpsUrl).validate_python(options.webhook_canvas_jwks_url)
         parse_rate_limit(options.webhook_rate_limit)
     except ValueError as exc:
-        console.print(f"[red]Invalid webhook option: {exc}[/red]")
+        console.print(f"[red]Invalid webhook option: {escape(str(exc))}[/red]")
         raise typer.Exit(1) from exc
 
 
@@ -1056,13 +1078,13 @@ def course_list_command(
         try:
             block = load_course_block(block_slug)
             table.add_row(
-                block_slug,
+                escape(block_slug),
                 str(block.canvas_course_id),
-                block.grader_image or "Not set",
-                block.asset_bucket_block,
-                block.storage_auth_mode,
+                escape(block.grader_image or "Not set"),
+                escape(block.asset_bucket_block),
+                escape(block.storage_auth_mode),
             )
         except COURSE_BLOCK_LOAD_EXCEPTIONS as exc:
-            table.add_row(block_slug, f"Error: {exc}", "", "", "")
+            table.add_row(escape(block_slug), f"Error: {escape(str(exc))}", "", "", "")
 
     console.print(table)

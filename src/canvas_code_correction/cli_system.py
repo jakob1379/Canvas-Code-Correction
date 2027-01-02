@@ -11,6 +11,7 @@ import boto3
 import requests
 import typer
 from botocore.exceptions import BotoCoreError, EndpointConnectionError
+from rich.markup import escape
 
 from canvas_code_correction.storage import seed_ambient_storage_env
 
@@ -42,14 +43,14 @@ def _run_cli_step(console: Console, step: str, action):
     except typer.Exit:
         raise
     except Exception as exc:
-        console.print(f"[red]{step}: {exc}[/red]")
+        console.print(f"[red]{step}: {escape(str(exc))}[/red]")
         raise typer.Exit(1) from exc
 
 
 def webhook_serve_command(
     *, console: Console, host: str, port: int, uvicorn_run, webhook_fastapi_app
 ) -> None:
-    console.print(f"[blue]Starting webhook server on {host}:{port}[/blue]")
+    console.print(f"[blue]Starting webhook server on {escape(host)}:{port}[/blue]")
     uvicorn_run(webhook_fastapi_app, host=host, port=port)
 
 
@@ -64,7 +65,7 @@ def deploy_create_command(
     settings = _run_cli_step(
         console, "Error loading course block", lambda: load_settings_from_course_block(course_block)
     )
-    console.print(f"[blue]Creating deployment for course block: {course_block}[/blue]")
+    console.print(f"[blue]Creating deployment for course block: {escape(course_block)}[/blue]")
     deployment_result = _run_cli_step(
         console,
         "Error creating deployment",
@@ -73,15 +74,15 @@ def deploy_create_command(
     if not deployment_result.ensured:
         console.print(
             "[red]Error creating deployment: "
-            f"{deployment_result.error_type or 'Error'}: "
-            f"{deployment_result.error or 'unknown error'}[/red]",
+            f"{escape(deployment_result.error_type or 'Error')}: "
+            f"{escape(deployment_result.error or 'unknown error')}[/red]",
         )
         raise typer.Exit(1)
     console.print(
-        f"[green]Deployment '{deployment_result.deployment_name}' created/updated successfully[/green]"
+        f"[green]Deployment '{escape(deployment_result.deployment_name)}' created/updated successfully[/green]"
     )
     console.print(
-        f"[yellow]Note: Ensure work pool '{settings.grader.work_pool_name or 'local-pool'}' exists and has workers[/yellow]"
+        f"[yellow]Note: Ensure work pool '{escape(settings.grader.work_pool_name or 'local-pool')}' exists and has workers[/yellow]"
     )
 
 
@@ -95,7 +96,7 @@ def system_status_command(
     try:
         response = config.requests_module.get(config.prefect_health_url, timeout=5)
     except config.requests_module.RequestException as exc:
-        console.print(f"[red]✗ Prefect server: Not reachable ({exc})[/red]")
+        console.print(f"[red]✗ Prefect server: Not reachable ({escape(str(exc))})[/red]")
     else:
         if response.status_code == config.http_status.OK:
             console.print("[green]✓ Prefect server: Running[/green]")
@@ -125,7 +126,7 @@ def system_status_command(
         except EndpointConnectionError:
             console.print("[red]✗ RustFS (S3): Not reachable[/red]")
         except BotoCoreError as exc:
-            console.print(f"[yellow]⚠ RustFS (S3): Error ({exc})[/yellow]")
+            console.print(f"[yellow]⚠ RustFS (S3): Error ({escape(str(exc))})[/yellow]")
         else:
             console.print("[green]✓ RustFS (S3): Running[/green]")
 
@@ -160,7 +161,7 @@ def worker_start_command(
         raise typer.Exit(1)
 
     console.print(
-        f"[blue]Starting Prefect worker for pool: {settings.grader.work_pool_name}[/blue]"
+        f"[blue]Starting Prefect worker for pool: {escape(settings.grader.work_pool_name)}[/blue]"
     )
     try:
         os.execve(  # noqa: S606 # nosec B606 - replacing this process with the worker is the point
@@ -169,5 +170,5 @@ def worker_start_command(
             os.environ.copy(),
         )
     except OSError as exc:  # non-executable or inaccessible binary
-        console.print(f"[red]Could not start the Prefect worker: {exc}[/red]")
+        console.print(f"[red]Could not start the Prefect worker: {escape(str(exc))}[/red]")
         raise typer.Exit(1) from exc
