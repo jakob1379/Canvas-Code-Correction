@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 
 import pytest
 from pydantic import HttpUrl, SecretStr
@@ -143,7 +143,7 @@ def test_prepare_workspace_task_builds_config_and_prepares_workspace() -> None:
     resources = CanvasResources(canvas=Mock(), course=Mock(), settings=_make_settings())
     payload = CorrectSubmissionPayload(assignment_id=10, submission_id=20)
     submission_files = [Path("submission.py")]
-    workspace = Mock()
+    workspace = MagicMock()
 
     with (
         patch(
@@ -188,6 +188,68 @@ def test_prepare_workspace_task_prefers_assignment_specific_asset_prefix() -> No
         ),
         [],
     )
+
+
+def _prepare_with_uploaded_files(
+    workspace_root: Path,
+    command: list[str],
+    uploaded: list[str],
+) -> WorkspacePaths:
+    settings = _make_settings()
+    settings.workspace.root = workspace_root
+    settings.grader.command = command
+
+    def download_folder(local_path: str, **_: str) -> None:
+        for name in uploaded:
+            target = Path(local_path) / name
+            target.parent.mkdir(exist_ok=True)
+            target.touch()
+
+    with patch(
+        "canvas_code_correction.workspace.S3Bucket.load",
+        return_value=Mock(download_folder=download_folder),
+    ):
+        return prepare_workspace_task.fn(
+            CanvasResources(canvas=Mock(), course=Mock(), settings=settings),
+            CorrectSubmissionPayload(assignment_id=10, submission_id=20),
+            [],
+        )
+
+
+@pytest.mark.local
+@pytest.mark.parametrize("uploaded", [[], ["helper.sh"]])
+def test_prepare_workspace_task_fails_when_the_grader_script_is_missing(
+    tmp_path: Path,
+    uploaded: list[str],
+) -> None:
+    with pytest.raises(FileNotFoundError) as exc_info:
+        _prepare_with_uploaded_files(tmp_path, ["sh", "/workspace/assets/main.sh"], uploaded)
+
+    assert str(exc_info.value) == (
+        "No tests for assignment 10: main.sh is not in 'prefix' of assets block bucket-block"
+    )
+
+
+@pytest.mark.local
+@pytest.mark.parametrize(
+    ("command", "uploaded"),
+    [
+        (["sh", "/workspace/assets/main.sh"], ["main.sh"]),
+        (["pytest", "/workspace/assets/tests"], ["tests/test_a.py"]),
+        (["pytest", "/workspace/assets/tests/test_a.py::test_x"], ["tests/test_a.py"]),
+        (["sh", "-c", "/workspace/assets/main.sh --strict"], ["main.sh"]),
+        (["sh", "-c", "/workspace/assets/run-*.sh"], ["run-a.sh"]),
+        (["python", "/opt/grader/run.py"], []),
+    ],
+)
+def test_prepare_workspace_task_accepts_a_command_that_can_run(
+    tmp_path: Path,
+    command: list[str],
+    uploaded: list[str],
+) -> None:
+    workspace = _prepare_with_uploaded_files(tmp_path, command, uploaded)
+
+    assert all((workspace.assets_dir / name).exists() for name in uploaded)
 
 
 @pytest.mark.local

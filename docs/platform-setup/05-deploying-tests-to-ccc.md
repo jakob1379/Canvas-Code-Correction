@@ -57,15 +57,19 @@ For authoring guidance, see
 
 ## Step 2: Put Assets in S3-Compatible Storage
 
-Choose a bucket block and prefix, for example:
+An assignment gets its tests from one of two places:
 
-- block: `course-assets-cs101`
-- prefix: `graders/cs101/`
+- **Its own tests**: you map the assignment with `--work-package`, and setup
+  uploads them.
+- **Shared tests**: every other assignment uses the course's assets prefix,
+  `graders/<course-id>-<slugified-course-code>/`. Setup uploads nothing there.
+  After setup (Step 3), upload the files yourself with any S3 client, to the
+  bucket that setup prints as `Using assets bucket`.
 
-Your uploaded assets should include at least:
+Shared tests should include at least:
 
 ```text
-graders/cs101/
+graders/12345-cs101/
   main.sh
   tests/
   fixtures/
@@ -128,8 +132,21 @@ grades.
 
 ### The grader cannot find `main.sh`
 
-- Confirm the assets prefix really contains `main.sh`.
-- Confirm the course block uses the same prefix you uploaded to.
+CCC stops before it starts the grader when `main.sh` is missing:
+
+```text
+No tests for assignment 98765: main.sh is not in 'graders/12345-cs101/' of assets block ccc-assets-12345-cs101
+```
+
+- If the message names the `graders/` prefix, the assignment has no tests of its
+  own. Upload shared tests, including `main.sh`, to that prefix.
+- To give the assignment its own tests instead, replace the course block, because
+  setup stops while it exists. Deleting the block loses everything in it, so first
+  note the options and `--work-package` mappings you set it up with, and any setting
+  you changed in it yourself, such as `grader_command`. Then run
+  `prefect block delete ccc-course-config/ccc-course-12345-cs101`, and run
+  `ccc course setup` again with the same options, the old mappings and the new one.
+  Put your own changes back afterwards.
 - If you used `--work-package`, confirm the package root contains either
   `grader/main.sh` or `assets/main.sh`. A root-level `main.sh` on its own is not
   a valid work package.
