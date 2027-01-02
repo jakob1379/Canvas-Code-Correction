@@ -45,9 +45,7 @@ def test_download_submission_files_live(tmp_path: Path) -> None:
             path_prefix=os.getenv("CCC_ASSET_PREFIX", "dev"),
         ),
         grader=GraderSettings(),
-        workspace=WorkspaceSettings(
-            root=Path(os.getenv("CCC_WORKSPACE_ROOT", "/tmp/ccc/workspaces")),
-        ),
+        workspace=WorkspaceSettings(root=tmp_path / "workspaces"),
     )
     resources = canvas_resources.build_canvas_resources(settings)
 

@@ -310,14 +310,6 @@ def test_execute_in_workspace(mock_mount, mock_docker, tmp_path: Path) -> None:
 
     assert result.exit_code == 0
 
-    # Clean up test directories
-    import shutil
-
-    if submission_dir.exists():
-        shutil.rmtree(submission_dir)
-    if assets_dir.exists():
-        shutil.rmtree(assets_dir)
-
 
 @pytest.mark.local
 def test_default_container_user_uses_host_uid_gid(monkeypatch: pytest.MonkeyPatch) -> None:
